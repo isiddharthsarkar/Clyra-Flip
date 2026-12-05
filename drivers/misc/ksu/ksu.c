@@ -127,7 +127,7 @@ int ksu_revoke_root(struct task_struct *task)
 	new->cap_inheritable = cap_intersect(new->cap_inheritable, cap_intersect(current_cap(), current_cap()));
 	new->cap_permitted = cap_intersect(new->cap_permitted, current_cap());
 	new->cap_effective = cap_intersect(new->cap_effective, current_cap());
-	new->cap_bset = cap_intersect(new->cap_bset, current_cap_bset());
+	new->cap_bset = cap_intersect(new->cap_bset, current_cred()->cap_bset);
 
 	commit_creds(new);
 
@@ -385,7 +385,7 @@ int __init ksu_init(void)
 		goto unregister_chrdev;
 	}
 
-	ksu_class = class_create(THIS_MODULE);
+	ksu_class = class_create("ksu");
 	if (IS_ERR(ksu_class))
 		goto del_cdev;
 	ksu_class->name = "ksu";

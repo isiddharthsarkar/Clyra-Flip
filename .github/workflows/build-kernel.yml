@@ -306,7 +306,7 @@ jobs:
           set -x
           make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            -j1 V=1 Image 2>&1 | tee build-ruan-image.log || {
+            -j"$(nproc)" Image 2>&1 | tee build-ruan-image.log || {
             echo "=== BUILD ERROR TAIL ==="
             tail -80 build-ruan-image.log
             exit 1
