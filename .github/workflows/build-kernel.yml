@@ -163,10 +163,10 @@ jobs:
           export PATH="$CLANG_DIR/bin:$PATH"
           export CROSS_COMPILE=aarch64-linux-gnu-
           export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-          export HOSTCFLAGS=""
-          export HOSTLDFLAGS=""
+          export HOSTCC=clang
+          export HOSTCXX=clang++
 
-          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
             gki_defconfig vendor/parrot_GKI.config vendor/ruan_GKI.config vendor/ruan_android17.config vendor/debugfs.config
 
@@ -177,10 +177,10 @@ jobs:
           export PATH="$CLANG_DIR/bin:$PATH"
           export CROSS_COMPILE=aarch64-linux-gnu-
           export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-          export HOSTCFLAGS=""
-          export HOSTLDFLAGS=""
+          export HOSTCC=clang
+          export HOSTCXX=clang++
 
-          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
             olddefconfig
 
@@ -784,10 +784,10 @@ jobs:
           export PATH="$CLANG_DIR/bin:$PATH"
           export CROSS_COMPILE=aarch64-linux-gnu-
           export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-          export HOSTCFLAGS=""
-          export HOSTLDFLAGS=""
+          export HOSTCC=clang
+          export HOSTCXX=clang++
 
-          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
             gki_defconfig vendor/parrot_GKI.config vendor/dizi_GKI.config vendor/dizi_android17.config vendor/debugfs.config
 
@@ -798,10 +798,10 @@ jobs:
           export PATH="$CLANG_DIR/bin:$PATH"
           export CROSS_COMPILE=aarch64-linux-gnu-
           export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-          export HOSTCFLAGS=""
-          export HOSTLDFLAGS=""
+          export HOSTCC=clang
+          export HOSTCXX=clang++
 
-          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
             olddefconfig
 
