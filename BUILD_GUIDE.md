@@ -1,6 +1,6 @@
-# Clyra-Flip Kernel — Build & Universal Flashable Zip Guide
+# Clyra-Flip Kernel — Build & Flashable Zip Guide
 
-Build the Linux 6.6.162 "Clyra-Flip" kernel on your own Linux machine and package it into a single universal flashable AnyKernel3 zip that works on **both ruan and dizi, across Android 14/15/16/17** — auto-detecting device and Android version at flash time. Just flash and reboot, no choices needed.
+Build the Linux 6.6.192 "Clyra-Flip" kernel on your own Linux machine and package it into a flashable AnyKernel3 zip for **ruan (Redmi Pad Pro 5G / POCO Pad 5G)** and **dizi (Redmi Pad Pro WiFi / POCO Pad WiFi)** on Android 17 — auto-detecting device at flash time. Just flash and reboot, no choices needed.
 
 ---
 
@@ -8,42 +8,34 @@ Build the Linux 6.6.162 "Clyra-Flip" kernel on your own Linux machine and packag
 
 | Item | Value |
 |------|-------|
-| Kernel | Linux 6.6.162 |
+| Kernel | Linux 6.6.192-Clyra-Flip |
 | Kernel name | Clyra-Flip |
-| Devices | ruan (Redmi Note 12 5G), dizi (Redmi Note 12 WiFi) |
-| Android versions | 14 (GKI 2.0), 15 (GKI 3.0), 16 (GKI 3.1), 17 (GKI 4.0) |
-| Build combinations | 8 (2 devices × 4 Android versions) |
+| Devices | ruan (Redmi Pad Pro 5G / POCO Pad 5G), dizi (Redmi Pad Pro WiFi / POCO Pad WiFi) |
+| Android version | 17 (GKI 4.0) only |
+| Build combinations | 2 (ruan × android17, dizi × android17) |
 | Compiler | AOSP clang-r416183b |
 | Cross toolchain | aarch64-linux-gnu-, arm-linux-gnueabi- |
 | Boot image header | v3 |
-| Flash method | AnyKernel3 zip (magiskboot) via TWRP / OrangeFox |
-| Zip behavior | Auto-detects device + Android version at flash time |
+| Flash method | AnyKernel3 zip via TWRP / OrangeFox |
+| Zip behavior | Auto-detects device at flash time |
 
 ---
 
-## How the Universal Zip Works
+## How the Flashable Zip Works
 
-The zip contains 8 kernel images:
+The zip contains 2 kernel images:
 
 ```
-Image.ruan.android14
-Image.ruan.android15
-Image.ruan.android16
 Image.ruan.android17
-Image.dizi.android14
-Image.dizi.android15
-Image.dizi.android16
 Image.dizi.android17
-dtb/ruan.dtb
-dtb/dizi.dtb
+dtb/*.dtb
 anykernel.sh
 ```
 
 At flash time, `anykernel.sh`:
 1. Detects the device (`ro.product.device`, `ro.build.product`, or device-tree)
-2. Detects the Android version (`ro.build.version.release` or `ro.build.version.sdk`)
-3. Selects the matching `Image.<device>.android<NN>`
-4. Flashes it to the active boot slot
+2. Selects the matching `Image.<device>.android17`
+3. Flashes it to the active boot slot
 
 **User experience:** Copy zip → reboot to recovery → install → swipe → reboot. No choices.
 
@@ -94,76 +86,56 @@ tar -xzf clang-r416183b.tar.gz
 
 ---
 
-## Step 4 — Build All 8 Kernel Combinations
+## Step 4 — Build Kernel for Each Device
 
-Build each device × Android version combination. Each build produces a separate output directory:
+Build each device for Android 17. Each build produces a separate output directory:
 
 ```sh
 CLANG_DIR=~/clang-r416183b
 
-# ruan (Redmi Note 12 5G)
-./build.sh $CLANG_DIR ruan android14   # -> out-ruan66.android14
-./build.sh $CLANG_DIR ruan android15   # -> out-ruan66.android15
-./build.sh $CLANG_DIR ruan android16   # -> out-ruan66.android16
+# ruan (Redmi Pad Pro 5G / POCO Pad 5G)
 ./build.sh $CLANG_DIR ruan android17   # -> out-ruan66.android17
 
-# dizi (Redmi Note 12 WiFi)
-./build.sh $CLANG_DIR dizi android14   # -> out-dizi66.android14
-./build.sh $CLANG_DIR dizi android15   # -> out-dizi66.android15
-./build.sh $CLANG_DIR dizi android16   # -> out-dizi66.android16
+# dizi (Redmi Pad Pro WiFi / POCO Pad WiFi)
 ./build.sh $CLANG_DIR dizi android17   # -> out-dizi66.android17
-```
-
-Or build all 8 in one loop:
-
-```sh
-CLANG_DIR=~/clang-r416183b
-for dev in ruan dizi; do
-  for ver in android14 android15 android16 android17; do
-    echo "=== Building $dev $ver ==="
-    ./build.sh $CLANG_DIR $dev $ver
-  done
-done
 ```
 
 Verify at least one build succeeded:
 
 ```sh
-ls -la out-ruan66.android16/arch/arm64/boot/Image
-ls -la out-ruan66.android16/arch/arm64/boot/dts/vendor/qcom/*.dtb
+ls -la out-ruan66.android17/arch/arm64/boot/Image
+ls -la out-ruan66.android17/arch/arm64/boot/dts/vendor/qcom/*.dtb
 ```
 
 ---
 
-## Step 5 — Package the Universal Flashable Zip
+## Step 5 — Package the Flashable Zip
 
-Run the packager from the repo root (it looks for `out-*` directories in the current dir):
+Run the packager from the repo root:
 
 ```sh
 ./flashable/package.sh .
 ```
 
-This creates:
+This creates device-specific zips:
 
 ```
-clyra-flip-kernel-universal-6.6.162-Clyra-Flip.zip
+clyra-flip-kernel-ruan-android17-6.6.192-Clyra-Flip-<timestamp>.zip
+clyra-flip-kernel-dizi-android17-6.6.192-Clyra-Flip-<timestamp>.zip
 ```
-
-The zip contains all 8 `Image.<device>.android<NN>` files plus both DTBs.
 
 ---
 
-## Step 6 — Flash on Any Device, Any Android Version
+## Step 6 — Flash on Your Device
 
-1. Copy the zip to your phone's internal storage
+1. Copy the Clyra-Flip zip for your device to your tablet's internal storage
 2. Reboot to TWRP/OrangeFox recovery: `adb reboot recovery`
 3. **Install** → select the zip → swipe to flash
 4. Reboot to system
 
 `anykernel.sh` auto-detects:
-- **Device**: ruan → flashes `Image.ruan.android<NN>` + `dtb/ruan.dtb`
-- **Device**: dizi → flashes `Image.dizi.android<NN>` + `dtb/dizi.dtb`
-- **Android version**: 14/15/16/17 → selects the matching kernel
+- **Device**: ruan → flashes `Image.ruan.android17`
+- **Device**: dizi → flashes `Image.dizi.android17`
 
 No choices needed — just flash and reboot.
 
@@ -172,18 +144,17 @@ No choices needed — just flash and reboot.
 ## Quick Reference
 
 ```sh
-# Build all 8 combinations
+# Build for ruan
 CLANG_DIR=~/clang-r416183b
-for dev in ruan dizi; do
-  for ver in android14 android15 android16 android17; do
-    ./build.sh $CLANG_DIR $dev $ver
-  done
-done
+./build.sh $CLANG_DIR ruan android17
 
-# Package universal zip
+# Build for dizi
+./build.sh $CLANG_DIR dizi android17
+
+# Package flashable zips
 ./flashable/package.sh .
 
-# Result: clyra-flip-kernel-universal-6.6.162-Clyra-Flip.zip
+# Result: clyra-flip-kernel-<device>-android17-6.6.192-Clyra-Flip-<timestamp>.zip
 ```
 
 ---
@@ -194,27 +165,13 @@ done
 |---------|----------|
 | `clang not found` | Set `CLANG_DIR` to the clang-r416183b directory containing `bin/clang` |
 | `aarch64-linux-gnu-gcc: command not found` | Install `aarch64-linux-gnu-gcc` package |
-| No build dirs found by package.sh | Make sure you built all 8 combos; output dirs are `out-<dev>66.android<NN>` |
+| No build dirs found by package.sh | Make sure you built for ruan and/or dizi; output dirs are `out-<dev>66.android17` |
 | Zip doesn't detect device | Make sure you're in TWRP/OrangeFox recovery; `getprop` must work |
 | Bootloop after flash | Restore stock boot.img via fastboot: `fastboot flash boot stock-boot.img` |
 
 ---
 
-## ROM Compatibility
-
-The same kernel binary works with any Android-based ROM because they all use the same Android kernel interfaces:
-
-- **HyperOS** (Xiaomi's stock ROM)
-- **AOSP** (custom ROMs like LineageOS, Pixel Experience, etc.)
-- **OneUI 8+** (Samsung)
-- **ColorOS** (OPPO/Realme)
-- **OxygenOS** (OnePlus)
-
-No device-specific changes needed — the universal zip handles ruan, dizi, and all Android versions automatically.
-
----
-
-## Support
+## Repository
 
 - Repository: https://github.com/isiddharthsarkar/Clyra-Flip
 - Issues: https://github.com/isiddharthsarkar/Clyra-Flip/issues
