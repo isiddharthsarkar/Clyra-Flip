@@ -87,8 +87,8 @@ Clyra-Flip uses AnyKernel3 to patch the kernel image directly into your active b
 ### Build Commands
 
 ```bash
-# Clone the Clyra-Flip repository
-git clone https://github.com/isiddharthsarkar/Clyra-Flip.git
+# Clone the Clyra-Flip repository (shallow clone — faster, avoids connection resets)
+git clone --depth 1 --filter=blob:none https://github.com/isiddharthsarkar/Clyra-Flip.git
 cd Clyra-Flip
 
 # Set your Clang directory
@@ -103,6 +103,8 @@ export CLANG_DIR=/path/to/clang-r416183b
 # Package both builds into the Universal Flashable Zip (Android 17 only)
 ./flashable/package.sh .
 ```
+
+> **Note**: The repository is a full Linux kernel tree (~250 MB). If your clone fails with connection resets, use the shallow clone above (`--depth 1 --filter=blob:none`) which downloads only the latest commit without file history.
 
 ### package.sh Behavior
 

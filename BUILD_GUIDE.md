@@ -66,9 +66,9 @@ Verify: `which aarch64-linux-gnu-gcc arm-linux-gnueabi-gcc`
 ## Step 2 — Clone the Repo
 
 ```sh
-git clone https://github.com/isiddharthsarkar/Clyra-Flip.git
+# Shallow clone — faster, avoids connection resets on large repos
+git clone --depth 1 --filter=blob:none https://github.com/isiddharthsarkar/Clyra-Flip.git
 cd Clyra-Flip
-git checkout main
 ```
 
 ---

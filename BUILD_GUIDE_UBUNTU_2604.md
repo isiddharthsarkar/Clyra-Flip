@@ -79,12 +79,9 @@ which make gcc clang zip unzip
 ## Step 2 — Clone the Clyra-Flip Repository
 
 ```sh
-# Clone the repo
-git clone https://github.com/isiddharthsarkar/Clyra-Flip.git
+# Clone the repo (shallow clone — faster, avoids connection resets)
+git clone --depth 1 --filter=blob:none https://github.com/isiddharthsarkar/Clyra-Flip.git
 cd Clyra-Flip
-
-# Make sure you're on main
-git checkout main
 ```
 
 ---
@@ -239,8 +236,8 @@ mkdir -p ~/clyra-tools && cd ~/clyra-tools
 wget https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/tags/clang-r416183b.tar.gz
 tar -xzf clang-r416183b.tar.gz
 
-# Clone repo
-git clone https://github.com/isiddharthsarkar/Clyra-Flip.git
+# Clone repo (shallow clone — faster, avoids connection resets)
+git clone --depth 1 --filter=blob:none https://github.com/isiddharthsarkar/Clyra-Flip.git
 cd Clyra-Flip
 
 # Build for ruan and dizi
