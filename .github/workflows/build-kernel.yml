@@ -265,7 +265,7 @@ jobs:
             exit 1
           fi
 
-      - name: Build Image for ruan android17
+      - name: Run defconfig for ruan android17
         run: |
           set -euo pipefail
           export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
@@ -279,10 +279,31 @@ jobs:
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
             gki_defconfig vendor/parrot_GKI.config vendor/ruan_GKI.config vendor/ruan_android17.config vendor/debugfs.config
 
+      - name: Run olddefconfig for ruan android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
+
           make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
             olddefconfig
 
+      - name: Build Image for ruan android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
+
+          set -x
           make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
             -j"$(nproc)" Image
@@ -364,6 +385,34 @@ jobs:
             exit 1
           fi
 
+      - name: Run defconfig for ruan android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
+
+          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            gki_defconfig vendor/parrot_GKI.config vendor/ruan_GKI.config vendor/ruan_android17.config vendor/debugfs.config
+
+      - name: Run olddefconfig for ruan android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
+
+          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            olddefconfig
+
       - name: Build modules for ruan android17
         run: |
           set -euo pipefail
@@ -371,15 +420,10 @@ jobs:
           export PATH="$CLANG_DIR/bin:$PATH"
           export CROSS_COMPILE=aarch64-linux-gnu-
           export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
 
-          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            gki_defconfig vendor/parrot_GKI.config vendor/ruan_GKI.config vendor/ruan_android17.config vendor/debugfs.config
-
-          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            olddefconfig
-
+          set -x
           make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
             -j"$(nproc)" modules
@@ -461,6 +505,34 @@ jobs:
             exit 1
           fi
 
+      - name: Run defconfig for ruan android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
+
+          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            gki_defconfig vendor/parrot_GKI.config vendor/ruan_GKI.config vendor/ruan_android17.config vendor/debugfs.config
+
+      - name: Run olddefconfig for ruan android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
+
+          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            olddefconfig
+
       - name: Build DTBs for ruan android17
         run: |
           set -euo pipefail
@@ -468,15 +540,10 @@ jobs:
           export PATH="$CLANG_DIR/bin:$PATH"
           export CROSS_COMPILE=aarch64-linux-gnu-
           export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
 
-          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            gki_defconfig vendor/parrot_GKI.config vendor/ruan_GKI.config vendor/ruan_android17.config vendor/debugfs.config
-
-          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            olddefconfig
-
+          set -x
           make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
             -j"$(nproc)" dtbs
@@ -484,7 +551,7 @@ jobs:
       - name: Package RUAN DTBs output
         run: |
           mkdir -p ruan-dtbs-out/arch/arm64/boot/dts/vendor/qcom
-          cp out-ruan66.android17/arch/arm64/boot/dts/vendor/qcom/*.dtb ruan-dtbs-out/arch/arm64/boot/dts/vendor/qcom/
+          find out-ruan66.android17/arch/arm64/boot/dts/vendor/qcom/ -name "*.dtb" -exec cp -f {} ruan-dtbs-out/arch/arm64/boot/dts/vendor/qcom/ \; 2>/dev/null || true
 
       - name: Upload RUAN DTBs artifact
         uses: actions/upload-artifact@v4
@@ -639,7 +706,7 @@ jobs:
             exit 1
           fi
 
-      - name: Build Image for dizi android17
+      - name: Run defconfig for dizi android17
         run: |
           set -euo pipefail
           export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
@@ -653,10 +720,31 @@ jobs:
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
             gki_defconfig vendor/parrot_GKI.config vendor/dizi_GKI.config vendor/dizi_android17.config vendor/debugfs.config
 
+      - name: Run olddefconfig for dizi android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
+
           make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
             olddefconfig
 
+      - name: Build Image for dizi android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
+
+          set -x
           make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
             -j"$(nproc)" Image
@@ -738,6 +826,34 @@ jobs:
             exit 1
           fi
 
+      - name: Run defconfig for dizi android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
+
+          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            gki_defconfig vendor/parrot_GKI.config vendor/dizi_GKI.config vendor/dizi_android17.config vendor/debugfs.config
+
+      - name: Run olddefconfig for dizi android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
+
+          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            olddefconfig
+
       - name: Build modules for dizi android17
         run: |
           set -euo pipefail
@@ -745,15 +861,10 @@ jobs:
           export PATH="$CLANG_DIR/bin:$PATH"
           export CROSS_COMPILE=aarch64-linux-gnu-
           export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
 
-          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            gki_defconfig vendor/parrot_GKI.config vendor/dizi_GKI.config vendor/dizi_android17.config vendor/debugfs.config
-
-          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            olddefconfig
-
+          set -x
           make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
             -j"$(nproc)" modules
@@ -835,6 +946,34 @@ jobs:
             exit 1
           fi
 
+      - name: Run defconfig for dizi android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
+
+          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            gki_defconfig vendor/parrot_GKI.config vendor/dizi_GKI.config vendor/dizi_android17.config vendor/debugfs.config
+
+      - name: Run olddefconfig for dizi android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
+
+          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            olddefconfig
+
       - name: Build DTBs for dizi android17
         run: |
           set -euo pipefail
@@ -842,15 +981,10 @@ jobs:
           export PATH="$CLANG_DIR/bin:$PATH"
           export CROSS_COMPILE=aarch64-linux-gnu-
           export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
 
-          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            gki_defconfig vendor/parrot_GKI.config vendor/dizi_GKI.config vendor/dizi_android17.config vendor/debugfs.config
-
-          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            olddefconfig
-
+          set -x
           make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
             -j"$(nproc)" dtbs
@@ -858,7 +992,7 @@ jobs:
       - name: Package DIZI DTBs output
         run: |
           mkdir -p dizi-dtbs-out/arch/arm64/boot/dts/vendor/qcom
-          cp out-dizi66.android17/arch/arm64/boot/dts/vendor/qcom/*.dtb dizi-dtbs-out/arch/arm64/boot/dts/vendor/qcom/
+          find out-dizi66.android17/arch/arm64/boot/dts/vendor/qcom/ -name "*.dtb" -exec cp -f {} dizi-dtbs-out/arch/arm64/boot/dts/vendor/qcom/ \; 2>/dev/null || true
 
       - name: Upload DIZI DTBs artifact
         uses: actions/upload-artifact@v4
