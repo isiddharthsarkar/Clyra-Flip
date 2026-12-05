@@ -33,9 +33,11 @@ concurrency:
   group: build-pipeline-${{ github.ref }}
   cancel-in-progress: false
 
-# ============================================================================
-# SECTION 1: SETUP JOBS (all run in parallel, independent)
-# ============================================================================
+jobs:
+
+  # ============================================================================
+  # SECTION 1: SETUP JOBS (all run in parallel, independent)
+  # ============================================================================
 
   setup-environment:
     name: "Setup: Environment & Dependencies"
