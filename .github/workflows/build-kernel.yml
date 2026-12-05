@@ -427,7 +427,7 @@ jobs:
 
       - name: Build modules for ruan android17
         run: |
-          set -euo pipefail
+          set -eo pipefail
           export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
           export PATH="$CLANG_DIR/bin:$PATH"
           export CROSS_COMPILE=aarch64-linux-gnu-
@@ -438,7 +438,19 @@ jobs:
           set -x
           make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            -j"$(nproc)" modules
+            -j1 V=1 modules 2>&1 | tee build-ruan-modules.log || {
+            echo "=== BUILD ERROR TAIL ==="
+            tail -80 build-ruan-modules.log
+            exit 1
+          }
+
+      - name: Upload RUAN modules build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ruan-modules-build-log-${{ github.run_id }}
+          path: build-ruan-modules.log
+          retention-days: 14
 
       - name: Package RUAN modules output
         run: |
@@ -868,7 +880,7 @@ jobs:
 
       - name: Build modules for dizi android17
         run: |
-          set -euo pipefail
+          set -eo pipefail
           export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
           export PATH="$CLANG_DIR/bin:$PATH"
           export CROSS_COMPILE=aarch64-linux-gnu-
@@ -879,7 +891,19 @@ jobs:
           set -x
           make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            -j"$(nproc)" modules
+            -j1 V=1 modules 2>&1 | tee build-dizi-modules.log || {
+            echo "=== BUILD ERROR TAIL ==="
+            tail -80 build-dizi-modules.log
+            exit 1
+          }
+
+      - name: Upload DIZI modules build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dizi-modules-build-log-${{ github.run_id }}
+          path: build-dizi-modules.log
+          retention-days: 14
 
       - name: Package DIZI modules output
         run: |
