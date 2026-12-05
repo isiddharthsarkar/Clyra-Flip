@@ -6,6 +6,7 @@
 - Updated to Linux **6.6.192 LTS** (was 6.6.162)
 - **This is a 6.6 kernel, not 5.10** — all 5.10 references removed
 - Android 17 (GKI 4.0) target only
+- Built exclusively for ruan (Redmi Pad Pro 5G / POCO Pad 5G) and dizi (Redmi Pad Pro WiFi / POCO Pad WiFi)
 
 ### Boot Fixes
 - Resolved grey screen at Mi logo during boot (~10 second delay)
@@ -43,12 +44,4 @@
 ### Documentation
 - README updated with 6.6.192 specs, Android 17 target, corporate build structure
 - Bug fix table added
-- noble6 reference repositories documented
 - Clyra-Vendor relationship documented
-
-### Reference Repositories (noble6)
-- Kernel: https://github.com/noble6/kernel_xiaomi_ruan-6.6
-- Device Tree: https://github.com/noble6/device_xiaomi_ruan-6.6
-- Kernel Device Tree: https://github.com/noble6/device_xiaomi_ruan-kernel-6.6
-- Vendor: https://github.com/noble6/vendor_xiaomi_ruan-6.6
-- Toffee Kernel: https://github.com/noble6/toffee_kernel_xiaomi_ruan
