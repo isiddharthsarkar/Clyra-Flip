@@ -1,17 +1,10 @@
 name: Build Clyra-Flip Kernel 6.6.192 (Corporate Division Pipeline)
 
 # Builds Android 17 (6.6.192) kernel zips for TWRP / OrangeFox
-# Triggers on push to main and manual workflow_dispatch
-# Only Android 17 builds are generated for 6.6.192.
+# Manual workflow_dispatch only — no automatic CI runs on push.
+# All commits must include [skip ci]. Only Android 17 builds are generated for 6.6.192.
 
 on:
-  push:
-    branches:
-      - main
-    paths-ignore:
-      - 'README.md'
-      - 'CHANGELOG.md'
-      - 'docs/**'
   workflow_dispatch:
     inputs:
       device:
@@ -46,11 +39,7 @@ jobs:
   # =========================================================================
   build-ruan:
     name: "RUAN Division: Android 17 (6.6.192)"
-    if: >-
-      (github.event_name == 'workflow_dispatch' &&
-       (github.event.inputs.device == 'all' || github.event.inputs.device == 'ruan')) ||
-      (github.event_name == 'push' &&
-       !contains(github.event.head_commit.message, '[skip ci]'))
+    if: github.event.inputs.device == 'all' || github.event.inputs.device == 'ruan'
     runs-on: ubuntu-latest
     timeout-minutes: 120
 
@@ -196,11 +185,7 @@ jobs:
   # =========================================================================
   build-dizi:
     name: "DIZI Division: Android 17 (6.6.192)"
-    if: >-
-      (github.event_name == 'workflow_dispatch' &&
-       (github.event.inputs.device == 'all' || github.event.inputs.device == 'dizi')) ||
-      (github.event_name == 'push' &&
-       !contains(github.event.head_commit.message, '[skip ci]'))
+    if: github.event.inputs.device == 'all' || github.event.inputs.device == 'dizi'
     runs-on: ubuntu-latest
     timeout-minutes: 120
 
@@ -443,7 +428,7 @@ jobs:
           cat "$REL_FILE"
 
       - name: Publish to GitHub Release v1.0.0
-        if: (github.event.inputs.upload_release == 'true' || github.event_name == 'push') && success()
+        if: github.event.inputs.upload_release == 'true' && success()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
