@@ -2,7 +2,7 @@ name: Build Clyra-Flip Kernel 6.6.192 (32-Part Split Pipeline)
 
 # Builds Android 17 (6.6.192) kernel zips for TWRP / OrangeFox
 # Manual workflow_dispatch only — no automatic CI runs on push.
-# Split into ~32 parallel parts to avoid overloading single jobs.
+# Split into 32 parallel parts to avoid overloading single jobs.
 # Corporate division: RUAN Division, DIZI Division, Head Executive.
 
 on:
@@ -194,6 +194,20 @@ jobs:
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
             gki_defconfig vendor/parrot_GKI.config vendor/ruan_GKI.config vendor/ruan_android17.config vendor/debugfs.config
 
+      - name: Run olddefconfig for ruan android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
+
+          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            olddefconfig
+
       - name: Upload ruan defconfig artifact
         uses: actions/upload-artifact@v4
         with:
@@ -262,11 +276,31 @@ jobs:
             exit 1
           fi
 
-      - name: Download ruan defconfig
+      - name: Download device defconfig
         uses: actions/download-artifact@v4
         with:
           name: ruan-config-${{ github.run_id }}
-          path: out-ruan66.android17
+          path: /tmp/ruan-config-download
+
+      - name: Copy defconfig to build directory
+        run: |
+          mkdir -p out-ruan66.android17
+          cp /tmp/ruan-config-download/ruan-config-${{ github.run_id }}/.config out-ruan66.android17/.config
+          ls -la out-ruan66.android17/.config
+
+      - name: Run olddefconfig for ruan android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
+
+          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            olddefconfig
 
       - name: Build kernel-core for ruan android17
         run: |
@@ -295,11 +329,18 @@ jobs:
           path: build-ruan-image-kernel-core.log
           retention-days: 14
 
+      - name: Collect ruan image kernel-core objects
+        run: |
+          mkdir -p ruan-image-kernel-core-objs
+          find out-ruan66.android17/kernel/ -name "*.o" -print0 | tar --null -cf - --files-from=- | tar -xf - -C ruan-image-kernel-core-objs/
+          echo "Collected objects:"
+          find ruan-image-kernel-core-objs -name "*.o" | wc -l
+
       - name: Upload ruan image kernel-core objects
         uses: actions/upload-artifact@v4
         with:
           name: ruan-image-kernel-core-objs-${{ github.run_id }}
-          path: out-ruan66.android17/kernel/*.o
+          path: ruan-image-kernel-core-objs/
           retention-days: 14
 
   ruan-image-kernel-sched:
@@ -363,11 +404,31 @@ jobs:
             exit 1
           fi
 
-      - name: Download ruan defconfig
+      - name: Download device defconfig
         uses: actions/download-artifact@v4
         with:
           name: ruan-config-${{ github.run_id }}
-          path: out-ruan66.android17
+          path: /tmp/ruan-config-download
+
+      - name: Copy defconfig to build directory
+        run: |
+          mkdir -p out-ruan66.android17
+          cp /tmp/ruan-config-download/ruan-config-${{ github.run_id }}/.config out-ruan66.android17/.config
+          ls -la out-ruan66.android17/.config
+
+      - name: Run olddefconfig for ruan android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
+
+          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            olddefconfig
 
       - name: Build kernel-sched for ruan android17
         run: |
@@ -396,11 +457,18 @@ jobs:
           path: build-ruan-image-kernel-sched.log
           retention-days: 14
 
+      - name: Collect ruan image kernel-sched objects
+        run: |
+          mkdir -p ruan-image-kernel-sched-objs
+          find out-ruan66.android17/kernel/sched/ -name "*.o" -print0 | tar --null -cf - --files-from=- | tar -xf - -C ruan-image-kernel-sched-objs/
+          echo "Collected objects:"
+          find ruan-image-kernel-sched-objs -name "*.o" | wc -l
+
       - name: Upload ruan image kernel-sched objects
         uses: actions/upload-artifact@v4
         with:
           name: ruan-image-kernel-sched-objs-${{ github.run_id }}
-          path: out-ruan66.android17/kernel/sched/*.o
+          path: ruan-image-kernel-sched-objs/
           retention-days: 14
 
   ruan-image-mm:
@@ -464,11 +532,31 @@ jobs:
             exit 1
           fi
 
-      - name: Download ruan defconfig
+      - name: Download device defconfig
         uses: actions/download-artifact@v4
         with:
           name: ruan-config-${{ github.run_id }}
-          path: out-ruan66.android17
+          path: /tmp/ruan-config-download
+
+      - name: Copy defconfig to build directory
+        run: |
+          mkdir -p out-ruan66.android17
+          cp /tmp/ruan-config-download/ruan-config-${{ github.run_id }}/.config out-ruan66.android17/.config
+          ls -la out-ruan66.android17/.config
+
+      - name: Run olddefconfig for ruan android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
+
+          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            olddefconfig
 
       - name: Build mm for ruan android17
         run: |
@@ -497,11 +585,18 @@ jobs:
           path: build-ruan-image-mm.log
           retention-days: 14
 
+      - name: Collect ruan image mm objects
+        run: |
+          mkdir -p ruan-image-mm-objs
+          find out-ruan66.android17/mm/ -name "*.o" -print0 | tar --null -cf - --files-from=- | tar -xf - -C ruan-image-mm-objs/
+          echo "Collected objects:"
+          find ruan-image-mm-objs -name "*.o" | wc -l
+
       - name: Upload ruan image mm objects
         uses: actions/upload-artifact@v4
         with:
           name: ruan-image-mm-objs-${{ github.run_id }}
-          path: out-ruan66.android17/mm/*.o
+          path: ruan-image-mm-objs/
           retention-days: 14
 
   ruan-image-fs:
@@ -565,11 +660,31 @@ jobs:
             exit 1
           fi
 
-      - name: Download ruan defconfig
+      - name: Download device defconfig
         uses: actions/download-artifact@v4
         with:
           name: ruan-config-${{ github.run_id }}
-          path: out-ruan66.android17
+          path: /tmp/ruan-config-download
+
+      - name: Copy defconfig to build directory
+        run: |
+          mkdir -p out-ruan66.android17
+          cp /tmp/ruan-config-download/ruan-config-${{ github.run_id }}/.config out-ruan66.android17/.config
+          ls -la out-ruan66.android17/.config
+
+      - name: Run olddefconfig for ruan android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
+
+          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            olddefconfig
 
       - name: Build fs for ruan android17
         run: |
@@ -598,11 +713,18 @@ jobs:
           path: build-ruan-image-fs.log
           retention-days: 14
 
+      - name: Collect ruan image fs objects
+        run: |
+          mkdir -p ruan-image-fs-objs
+          find out-ruan66.android17/fs/ -name "*.o" -print0 | tar --null -cf - --files-from=- | tar -xf - -C ruan-image-fs-objs/
+          echo "Collected objects:"
+          find ruan-image-fs-objs -name "*.o" | wc -l
+
       - name: Upload ruan image fs objects
         uses: actions/upload-artifact@v4
         with:
           name: ruan-image-fs-objs-${{ github.run_id }}
-          path: out-ruan66.android17/fs/*.o
+          path: ruan-image-fs-objs/
           retention-days: 14
 
   ruan-image-net:
@@ -666,11 +788,31 @@ jobs:
             exit 1
           fi
 
-      - name: Download ruan defconfig
+      - name: Download device defconfig
         uses: actions/download-artifact@v4
         with:
           name: ruan-config-${{ github.run_id }}
-          path: out-ruan66.android17
+          path: /tmp/ruan-config-download
+
+      - name: Copy defconfig to build directory
+        run: |
+          mkdir -p out-ruan66.android17
+          cp /tmp/ruan-config-download/ruan-config-${{ github.run_id }}/.config out-ruan66.android17/.config
+          ls -la out-ruan66.android17/.config
+
+      - name: Run olddefconfig for ruan android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
+
+          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            olddefconfig
 
       - name: Build net for ruan android17
         run: |
@@ -699,11 +841,18 @@ jobs:
           path: build-ruan-image-net.log
           retention-days: 14
 
+      - name: Collect ruan image net objects
+        run: |
+          mkdir -p ruan-image-net-objs
+          find out-ruan66.android17/net/ -name "*.o" -print0 | tar --null -cf - --files-from=- | tar -xf - -C ruan-image-net-objs/
+          echo "Collected objects:"
+          find ruan-image-net-objs -name "*.o" | wc -l
+
       - name: Upload ruan image net objects
         uses: actions/upload-artifact@v4
         with:
           name: ruan-image-net-objs-${{ github.run_id }}
-          path: out-ruan66.android17/net/*.o
+          path: ruan-image-net-objs/
           retention-days: 14
 
   ruan-image-crypto:
@@ -767,11 +916,31 @@ jobs:
             exit 1
           fi
 
-      - name: Download ruan defconfig
+      - name: Download device defconfig
         uses: actions/download-artifact@v4
         with:
           name: ruan-config-${{ github.run_id }}
-          path: out-ruan66.android17
+          path: /tmp/ruan-config-download
+
+      - name: Copy defconfig to build directory
+        run: |
+          mkdir -p out-ruan66.android17
+          cp /tmp/ruan-config-download/ruan-config-${{ github.run_id }}/.config out-ruan66.android17/.config
+          ls -la out-ruan66.android17/.config
+
+      - name: Run olddefconfig for ruan android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
+
+          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            olddefconfig
 
       - name: Build crypto for ruan android17
         run: |
@@ -800,11 +969,18 @@ jobs:
           path: build-ruan-image-crypto.log
           retention-days: 14
 
+      - name: Collect ruan image crypto objects
+        run: |
+          mkdir -p ruan-image-crypto-objs
+          find out-ruan66.android17/crypto/ -name "*.o" -print0 | tar --null -cf - --files-from=- | tar -xf - -C ruan-image-crypto-objs/
+          echo "Collected objects:"
+          find ruan-image-crypto-objs -name "*.o" | wc -l
+
       - name: Upload ruan image crypto objects
         uses: actions/upload-artifact@v4
         with:
           name: ruan-image-crypto-objs-${{ github.run_id }}
-          path: out-ruan66.android17/crypto/*.o
+          path: ruan-image-crypto-objs/
           retention-days: 14
 
   ruan-image-drivers-base:
@@ -868,11 +1044,31 @@ jobs:
             exit 1
           fi
 
-      - name: Download ruan defconfig
+      - name: Download device defconfig
         uses: actions/download-artifact@v4
         with:
           name: ruan-config-${{ github.run_id }}
-          path: out-ruan66.android17
+          path: /tmp/ruan-config-download
+
+      - name: Copy defconfig to build directory
+        run: |
+          mkdir -p out-ruan66.android17
+          cp /tmp/ruan-config-download/ruan-config-${{ github.run_id }}/.config out-ruan66.android17/.config
+          ls -la out-ruan66.android17/.config
+
+      - name: Run olddefconfig for ruan android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
+
+          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            olddefconfig
 
       - name: Build drivers-base for ruan android17
         run: |
@@ -901,11 +1097,18 @@ jobs:
           path: build-ruan-image-drivers-base.log
           retention-days: 14
 
+      - name: Collect ruan image drivers-base objects
+        run: |
+          mkdir -p ruan-image-drivers-base-objs
+          find out-ruan66.android17/drivers/base/ -name "*.o" -print0 | tar --null -cf - --files-from=- | tar -xf - -C ruan-image-drivers-base-objs/
+          echo "Collected objects:"
+          find ruan-image-drivers-base-objs -name "*.o" | wc -l
+
       - name: Upload ruan image drivers-base objects
         uses: actions/upload-artifact@v4
         with:
           name: ruan-image-drivers-base-objs-${{ github.run_id }}
-          path: out-ruan66.android17/drivers/base/*.o
+          path: ruan-image-drivers-base-objs/
           retention-days: 14
 
   ruan-image-drivers-net:
@@ -969,11 +1172,31 @@ jobs:
             exit 1
           fi
 
-      - name: Download ruan defconfig
+      - name: Download device defconfig
         uses: actions/download-artifact@v4
         with:
           name: ruan-config-${{ github.run_id }}
-          path: out-ruan66.android17
+          path: /tmp/ruan-config-download
+
+      - name: Copy defconfig to build directory
+        run: |
+          mkdir -p out-ruan66.android17
+          cp /tmp/ruan-config-download/ruan-config-${{ github.run_id }}/.config out-ruan66.android17/.config
+          ls -la out-ruan66.android17/.config
+
+      - name: Run olddefconfig for ruan android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
+
+          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            olddefconfig
 
       - name: Build drivers-net for ruan android17
         run: |
@@ -1002,11 +1225,18 @@ jobs:
           path: build-ruan-image-drivers-net.log
           retention-days: 14
 
+      - name: Collect ruan image drivers-net objects
+        run: |
+          mkdir -p ruan-image-drivers-net-objs
+          find out-ruan66.android17/drivers/net/ -name "*.o" -print0 | tar --null -cf - --files-from=- | tar -xf - -C ruan-image-drivers-net-objs/
+          echo "Collected objects:"
+          find ruan-image-drivers-net-objs -name "*.o" | wc -l
+
       - name: Upload ruan image drivers-net objects
         uses: actions/upload-artifact@v4
         with:
           name: ruan-image-drivers-net-objs-${{ github.run_id }}
-          path: out-ruan66.android17/drivers/net/*.o
+          path: ruan-image-drivers-net-objs/
           retention-days: 14
 
   ruan-image-drivers-char:
@@ -1070,11 +1300,31 @@ jobs:
             exit 1
           fi
 
-      - name: Download ruan defconfig
+      - name: Download device defconfig
         uses: actions/download-artifact@v4
         with:
           name: ruan-config-${{ github.run_id }}
-          path: out-ruan66.android17
+          path: /tmp/ruan-config-download
+
+      - name: Copy defconfig to build directory
+        run: |
+          mkdir -p out-ruan66.android17
+          cp /tmp/ruan-config-download/ruan-config-${{ github.run_id }}/.config out-ruan66.android17/.config
+          ls -la out-ruan66.android17/.config
+
+      - name: Run olddefconfig for ruan android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
+
+          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            olddefconfig
 
       - name: Build drivers-char for ruan android17
         run: |
@@ -1103,11 +1353,18 @@ jobs:
           path: build-ruan-image-drivers-char.log
           retention-days: 14
 
+      - name: Collect ruan image drivers-char objects
+        run: |
+          mkdir -p ruan-image-drivers-char-objs
+          find out-ruan66.android17/drivers/char/ -name "*.o" -print0 | tar --null -cf - --files-from=- | tar -xf - -C ruan-image-drivers-char-objs/
+          echo "Collected objects:"
+          find ruan-image-drivers-char-objs -name "*.o" | wc -l
+
       - name: Upload ruan image drivers-char objects
         uses: actions/upload-artifact@v4
         with:
           name: ruan-image-drivers-char-objs-${{ github.run_id }}
-          path: out-ruan66.android17/drivers/char/*.o
+          path: ruan-image-drivers-char-objs/
           retention-days: 14
 
   ruan-image-arch-arm64:
@@ -1171,11 +1428,31 @@ jobs:
             exit 1
           fi
 
-      - name: Download ruan defconfig
+      - name: Download device defconfig
         uses: actions/download-artifact@v4
         with:
           name: ruan-config-${{ github.run_id }}
-          path: out-ruan66.android17
+          path: /tmp/ruan-config-download
+
+      - name: Copy defconfig to build directory
+        run: |
+          mkdir -p out-ruan66.android17
+          cp /tmp/ruan-config-download/ruan-config-${{ github.run_id }}/.config out-ruan66.android17/.config
+          ls -la out-ruan66.android17/.config
+
+      - name: Run olddefconfig for ruan android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
+
+          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            olddefconfig
 
       - name: Build arch-arm64 for ruan android17
         run: |
@@ -1204,11 +1481,18 @@ jobs:
           path: build-ruan-image-arch-arm64.log
           retention-days: 14
 
+      - name: Collect ruan image arch-arm64 objects
+        run: |
+          mkdir -p ruan-image-arch-arm64-objs
+          find out-ruan66.android17/arch/arm64/ -name "*.o" -print0 | tar --null -cf - --files-from=- | tar -xf - -C ruan-image-arch-arm64-objs/
+          echo "Collected objects:"
+          find ruan-image-arch-arm64-objs -name "*.o" | wc -l
+
       - name: Upload ruan image arch-arm64 objects
         uses: actions/upload-artifact@v4
         with:
           name: ruan-image-arch-arm64-objs-${{ github.run_id }}
-          path: out-ruan66.android17/arch/arm64/*.o
+          path: ruan-image-arch-arm64-objs/
           retention-days: 14
 
   ruan-image-link:
@@ -1272,73 +1556,107 @@ jobs:
             exit 1
           fi
 
-      - name: Download ruan defconfig
+      - name: Download device defconfig
         uses: actions/download-artifact@v4
         with:
           name: ruan-config-${{ github.run_id }}
-          path: out-ruan66.android17
+          path: /tmp/ruan-config-download
+
+      - name: Copy defconfig to build directory
+        run: |
+          mkdir -p out-ruan66.android17
+          cp /tmp/ruan-config-download/ruan-config-${{ github.run_id }}/.config out-ruan66.android17/.config
+          ls -la out-ruan66.android17/.config
+
+      - name: Download ruan defconfig again
+        uses: actions/download-artifact@v4
+        with:
+          name: ruan-config-${{ github.run_id }}
+          path: /tmp/ruan-config-download2
+
+      - name: Copy defconfig to build directory
+        run: |
+          mkdir -p out-ruan66.android17
+          cp /tmp/ruan-config-download2/ruan-config-${{ github.run_id }}/.config out-ruan66.android17/.config
 
       - name: Download ruan image kernel-core objects
         uses: actions/download-artifact@v4
         with:
           name: ruan-image-kernel-core-objs-${{ github.run_id }}
-          path: out-ruan66.android17/kernel/
+          path: /tmp/ruan-objs-kernel-core
 
       - name: Download ruan image kernel-sched objects
         uses: actions/download-artifact@v4
         with:
           name: ruan-image-kernel-sched-objs-${{ github.run_id }}
-          path: out-ruan66.android17/kernel/sched/
+          path: /tmp/ruan-objs-kernel-sched
 
       - name: Download ruan image mm objects
         uses: actions/download-artifact@v4
         with:
           name: ruan-image-mm-objs-${{ github.run_id }}
-          path: out-ruan66.android17/mm/
+          path: /tmp/ruan-objs-mm
 
       - name: Download ruan image fs objects
         uses: actions/download-artifact@v4
         with:
           name: ruan-image-fs-objs-${{ github.run_id }}
-          path: out-ruan66.android17/fs/
+          path: /tmp/ruan-objs-fs
 
       - name: Download ruan image net objects
         uses: actions/download-artifact@v4
         with:
           name: ruan-image-net-objs-${{ github.run_id }}
-          path: out-ruan66.android17/net/
+          path: /tmp/ruan-objs-net
 
       - name: Download ruan image crypto objects
         uses: actions/download-artifact@v4
         with:
           name: ruan-image-crypto-objs-${{ github.run_id }}
-          path: out-ruan66.android17/crypto/
+          path: /tmp/ruan-objs-crypto
 
       - name: Download ruan image drivers-base objects
         uses: actions/download-artifact@v4
         with:
           name: ruan-image-drivers-base-objs-${{ github.run_id }}
-          path: out-ruan66.android17/drivers/base/
+          path: /tmp/ruan-objs-drivers-base
 
       - name: Download ruan image drivers-net objects
         uses: actions/download-artifact@v4
         with:
           name: ruan-image-drivers-net-objs-${{ github.run_id }}
-          path: out-ruan66.android17/drivers/net/
+          path: /tmp/ruan-objs-drivers-net
 
       - name: Download ruan image drivers-char objects
         uses: actions/download-artifact@v4
         with:
           name: ruan-image-drivers-char-objs-${{ github.run_id }}
-          path: out-ruan66.android17/drivers/char/
+          path: /tmp/ruan-objs-drivers-char
 
       - name: Download ruan image arch-arm64 objects
         uses: actions/download-artifact@v4
         with:
           name: ruan-image-arch-arm64-objs-${{ github.run_id }}
-          path: out-ruan66.android17/arch/arm64/
+          path: /tmp/ruan-objs-arch-arm64
 
-      - name: Link ruan Image android17
+      - name: Place objects into build directory
+        run: |
+          for sub in kernel-core kernel-sched mm fs net crypto drivers-base drivers-net drivers-char arch-arm64; do
+            case $sub in
+              kernel-core) cp -r /tmp/ruan-objs-kernel-core/* out-ruan66.android17/kernel// 2>/dev/null || true ;;
+              kernel-sched) cp -r /tmp/ruan-objs-kernel-sched/* out-ruan66.android17/kernel/sched// 2>/dev/null || true ;;
+              mm) cp -r /tmp/ruan-objs-mm/* out-ruan66.android17/mm// 2>/dev/null || true ;;
+              fs) cp -r /tmp/ruan-objs-fs/* out-ruan66.android17/fs// 2>/dev/null || true ;;
+              net) cp -r /tmp/ruan-objs-net/* out-ruan66.android17/net// 2>/dev/null || true ;;
+              crypto) cp -r /tmp/ruan-objs-crypto/* out-ruan66.android17/crypto// 2>/dev/null || true ;;
+              drivers-base) cp -r /tmp/ruan-objs-drivers-base/* out-ruan66.android17/drivers/base// 2>/dev/null || true ;;
+              drivers-net) cp -r /tmp/ruan-objs-drivers-net/* out-ruan66.android17/drivers/net// 2>/dev/null || true ;;
+              drivers-char) cp -r /tmp/ruan-objs-drivers-char/* out-ruan66.android17/drivers/char// 2>/dev/null || true ;;
+              arch-arm64) cp -r /tmp/ruan-objs-arch-arm64/* out-ruan66.android17/arch/arm64// 2>/dev/null || true ;;
+            esac
+          done
+
+      - name: Run olddefconfig for ruan android17
         run: |
           set -euo pipefail
           export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
@@ -1348,7 +1666,20 @@ jobs:
           export HOSTCFLAGS=""
           export HOSTLDFLAGS=""
 
+          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            olddefconfig
+
+      - name: Link ruan Image android17
+        run: |
           set -x
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
+
           make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
             -j"$(nproc)" Image 2>&1 | tee build-ruan-image-link.log || {
@@ -1378,8 +1709,8 @@ jobs:
           path: ruan-image-out/
           retention-days: 14
 
-  ruan-modules-part-1:
-    name: "RUAN: Modules Part 1 (android17)"
+  ruan-modules:
+    name: "RUAN: Modules (android17)"
     needs: [ruan-defconfig]
     if: >-
       github.event_name == 'workflow_dispatch' &&
@@ -1439,13 +1770,19 @@ jobs:
             exit 1
           fi
 
-      - name: Download ruan defconfig
+      - name: Download device defconfig
         uses: actions/download-artifact@v4
         with:
           name: ruan-config-${{ github.run_id }}
-          path: out-ruan66.android17
+          path: /tmp/ruan-config-download
 
-      - name: Build modules part 1 for ruan android17
+      - name: Copy defconfig to build directory
+        run: |
+          mkdir -p out-ruan66.android17
+          cp /tmp/ruan-config-download/ruan-config-${{ github.run_id }}/.config out-ruan66.android17/.config
+          ls -la out-ruan66.android17/.config
+
+      - name: Build modules for ruan android17
         run: |
           set -eo pipefail
           export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
@@ -1458,138 +1795,31 @@ jobs:
           set -x
           make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            -j1 V=1 modules 2>&1 | tee build-ruan-modules-1.log || {
+            -j1 V=1 modules 2>&1 | tee build-ruan-modules.log || {
             echo "=== BUILD ERROR TAIL ==="
-            tail -80 build-ruan-modules-1.log
+            tail -80 build-ruan-modules.log
             exit 1
           }
 
-      - name: Upload ruan modules part 1 build log
+      - name: Upload ruan modules build log
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ruan-modules-1-log-${{ github.run_id }}
-          path: build-ruan-modules-1.log
+          name: ruan-modules-log-${{ github.run_id }}
+          path: build-ruan-modules.log
           retention-days: 14
 
-      - name: Package ruan modules part 1 output
+      - name: Package ruan modules output
         run: |
-          mkdir -p ruan-modules-1-out
-          find out-ruan66.android17 -name "*.ko" -exec cp --parents {} ruan-modules-1-out/ \;
-          cp out-ruan66.android17/include/config/kernel.release ruan-modules-1-out/
+          mkdir -p ruan-modules-out
+          find out-ruan66.android17 -name "*.ko" -exec cp --parents {} ruan-modules-out/ \;
+          cp out-ruan66.android17/include/config/kernel.release ruan-modules-out/
 
-      - name: Upload ruan modules part 1 artifact
+      - name: Upload ruan modules artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ruan-modules-1-${{ github.run_id }}
-          path: ruan-modules-1-out/
-          retention-days: 14
-
-  ruan-modules-part-2:
-    name: "RUAN: Modules Part 2 (android17)"
-    needs: [ruan-defconfig]
-    if: >-
-      github.event_name == 'workflow_dispatch' &&
-      (github.event.inputs.device == 'all' || github.event.inputs.device == 'ruan')
-    runs-on: ubuntu-latest
-    timeout-minutes: 50
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Restore AOSP Clang toolchain
-        uses: actions/cache/restore@v4
-        id: clang-cache
-        with:
-          path: /home/runner/clyra-tools/aosp-clang
-          key: aosp-clang-r416183b-v1
-
-      - name: Setup AOSP Clang toolchain (fallback if cache miss)
-        if: steps.clang-cache.outputs.cache-hit != 'true'
-        run: |
-          set -euo pipefail
-          mkdir -p "$HOME/clyra-tools"
-          AOSP_CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          echo "Acquiring AOSP clang-r416183b toolchain from Ubuntu repos..."
-          if sudo apt-get install -y clang-14 llvm-14 lld-14 2>&1 | grep -qiE "unable to locate package|not a valid"; then
-            echo "Ubuntu clang packages unavailable; trying LLVM repos..."
-            CLANG_VERSION=""
-            for VER in 17 16 15 14; do
-              echo "Trying clang-${VER} from Ubuntu repos..."
-              sudo apt-get update -qq
-              if sudo apt-get install -y clang-${VER} llvm-${VER} lld-${VER} 2>&1 | grep -qiE "unable to locate package|not a valid"; then
-                continue
-              fi
-              if command -v clang-${VER} >/dev/null 2>&1; then
-                CLANG_VERSION=${VER}
-                break
-              fi
-            done
-            if [ -n "$CLANG_VERSION" ]; then
-              mkdir -p "$AOSP_CLANG_DIR/bin"
-              ln -sf "$(which clang-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/clang"
-              ln -sf "$(which clang++-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/clang++"
-              ln -sf "$(which ld.lld-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/ld.lld"
-              ln -sf "$(which llvm-ar-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/llvm-ar"
-              ln -sf "$(which llvm-nm-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/llvm-nm"
-              ln -sf "$(which llvm-objcopy-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/llvm-objcopy"
-              ln -sf "$(which llvm-objdump-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/llvm-objdump"
-              ln -sf "$(which llvm-readelf-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/llvm-readelf"
-              ln -sf "$(which llvm-strip-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/llvm-strip"
-            fi
-          fi
-          if [ -x "$AOSP_CLANG_DIR/bin/clang" ]; then
-            echo "clang-dir=$AOSP_CLANG_DIR" >> $GITHUB_OUTPUT
-            "$AOSP_CLANG_DIR/bin/clang" --version
-          else
-            echo "ERROR: Failed to initialize Clang toolchain."
-            exit 1
-          fi
-
-      - name: Download ruan defconfig
-        uses: actions/download-artifact@v4
-        with:
-          name: ruan-config-${{ github.run_id }}
-          path: out-ruan66.android17
-
-      - name: Build modules part 2 for ruan android17
-        run: |
-          set -eo pipefail
-          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          export PATH="$CLANG_DIR/bin:$PATH"
-          export CROSS_COMPILE=aarch64-linux-gnu-
-          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-          export HOSTCFLAGS=""
-          export HOSTLDFLAGS=""
-
-          set -x
-          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            -j1 V=1 modules 2>&1 | tee build-ruan-modules-2.log || {
-            echo "=== BUILD ERROR TAIL ==="
-            tail -80 build-ruan-modules-2.log
-            exit 1
-          }
-
-      - name: Upload ruan modules part 2 build log
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ruan-modules-2-log-${{ github.run_id }}
-          path: build-ruan-modules-2.log
-          retention-days: 14
-
-      - name: Package ruan modules part 2 output
-        run: |
-          mkdir -p ruan-modules-2-out
-          find out-ruan66.android17 -name "*.ko" -exec cp --parents {} ruan-modules-2-out/ \;
-          cp out-ruan66.android17/include/config/kernel.release ruan-modules-2-out/
-
-      - name: Upload ruan modules part 2 artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: ruan-modules-2-${{ github.run_id }}
-          path: ruan-modules-2-out/
+          name: ruan-modules-${{ github.run_id }}
+          path: ruan-modules-out/
           retention-days: 14
 
   ruan-dtbs:
@@ -1653,11 +1883,17 @@ jobs:
             exit 1
           fi
 
-      - name: Download ruan defconfig
+      - name: Download device defconfig
         uses: actions/download-artifact@v4
         with:
           name: ruan-config-${{ github.run_id }}
-          path: out-ruan66.android17
+          path: /tmp/ruan-config-download
+
+      - name: Copy defconfig to build directory
+        run: |
+          mkdir -p out-ruan66.android17
+          cp /tmp/ruan-config-download/ruan-config-${{ github.run_id }}/.config out-ruan66.android17/.config
+          ls -la out-ruan66.android17/.config
 
       - name: Build DTBs for ruan android17
         run: |
@@ -1765,6 +2001,20 @@ jobs:
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
             gki_defconfig vendor/parrot_GKI.config vendor/dizi_GKI.config vendor/dizi_android17.config vendor/debugfs.config
 
+      - name: Run olddefconfig for dizi android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
+
+          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            olddefconfig
+
       - name: Upload dizi defconfig artifact
         uses: actions/upload-artifact@v4
         with:
@@ -1833,11 +2083,31 @@ jobs:
             exit 1
           fi
 
-      - name: Download dizi defconfig
+      - name: Download device defconfig
         uses: actions/download-artifact@v4
         with:
           name: dizi-config-${{ github.run_id }}
-          path: out-dizi66.android17
+          path: /tmp/dizi-config-download
+
+      - name: Copy defconfig to build directory
+        run: |
+          mkdir -p out-dizi66.android17
+          cp /tmp/dizi-config-download/dizi-config-${{ github.run_id }}/.config out-dizi66.android17/.config
+          ls -la out-dizi66.android17/.config
+
+      - name: Run olddefconfig for dizi android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
+
+          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            olddefconfig
 
       - name: Build kernel-core for dizi android17
         run: |
@@ -1866,11 +2136,18 @@ jobs:
           path: build-dizi-image-kernel-core.log
           retention-days: 14
 
+      - name: Collect dizi image kernel-core objects
+        run: |
+          mkdir -p dizi-image-kernel-core-objs
+          find out-dizi66.android17/kernel/ -name "*.o" -print0 | tar --null -cf - --files-from=- | tar -xf - -C dizi-image-kernel-core-objs/
+          echo "Collected objects:"
+          find dizi-image-kernel-core-objs -name "*.o" | wc -l
+
       - name: Upload dizi image kernel-core objects
         uses: actions/upload-artifact@v4
         with:
           name: dizi-image-kernel-core-objs-${{ github.run_id }}
-          path: out-dizi66.android17/kernel/*.o
+          path: dizi-image-kernel-core-objs/
           retention-days: 14
 
   dizi-image-kernel-sched:
@@ -1934,11 +2211,31 @@ jobs:
             exit 1
           fi
 
-      - name: Download dizi defconfig
+      - name: Download device defconfig
         uses: actions/download-artifact@v4
         with:
           name: dizi-config-${{ github.run_id }}
-          path: out-dizi66.android17
+          path: /tmp/dizi-config-download
+
+      - name: Copy defconfig to build directory
+        run: |
+          mkdir -p out-dizi66.android17
+          cp /tmp/dizi-config-download/dizi-config-${{ github.run_id }}/.config out-dizi66.android17/.config
+          ls -la out-dizi66.android17/.config
+
+      - name: Run olddefconfig for dizi android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
+
+          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            olddefconfig
 
       - name: Build kernel-sched for dizi android17
         run: |
@@ -1967,11 +2264,18 @@ jobs:
           path: build-dizi-image-kernel-sched.log
           retention-days: 14
 
+      - name: Collect dizi image kernel-sched objects
+        run: |
+          mkdir -p dizi-image-kernel-sched-objs
+          find out-dizi66.android17/kernel/sched/ -name "*.o" -print0 | tar --null -cf - --files-from=- | tar -xf - -C dizi-image-kernel-sched-objs/
+          echo "Collected objects:"
+          find dizi-image-kernel-sched-objs -name "*.o" | wc -l
+
       - name: Upload dizi image kernel-sched objects
         uses: actions/upload-artifact@v4
         with:
           name: dizi-image-kernel-sched-objs-${{ github.run_id }}
-          path: out-dizi66.android17/kernel/sched/*.o
+          path: dizi-image-kernel-sched-objs/
           retention-days: 14
 
   dizi-image-mm:
@@ -2035,11 +2339,31 @@ jobs:
             exit 1
           fi
 
-      - name: Download dizi defconfig
+      - name: Download device defconfig
         uses: actions/download-artifact@v4
         with:
           name: dizi-config-${{ github.run_id }}
-          path: out-dizi66.android17
+          path: /tmp/dizi-config-download
+
+      - name: Copy defconfig to build directory
+        run: |
+          mkdir -p out-dizi66.android17
+          cp /tmp/dizi-config-download/dizi-config-${{ github.run_id }}/.config out-dizi66.android17/.config
+          ls -la out-dizi66.android17/.config
+
+      - name: Run olddefconfig for dizi android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
+
+          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            olddefconfig
 
       - name: Build mm for dizi android17
         run: |
@@ -2068,11 +2392,18 @@ jobs:
           path: build-dizi-image-mm.log
           retention-days: 14
 
+      - name: Collect dizi image mm objects
+        run: |
+          mkdir -p dizi-image-mm-objs
+          find out-dizi66.android17/mm/ -name "*.o" -print0 | tar --null -cf - --files-from=- | tar -xf - -C dizi-image-mm-objs/
+          echo "Collected objects:"
+          find dizi-image-mm-objs -name "*.o" | wc -l
+
       - name: Upload dizi image mm objects
         uses: actions/upload-artifact@v4
         with:
           name: dizi-image-mm-objs-${{ github.run_id }}
-          path: out-dizi66.android17/mm/*.o
+          path: dizi-image-mm-objs/
           retention-days: 14
 
   dizi-image-fs:
@@ -2136,11 +2467,31 @@ jobs:
             exit 1
           fi
 
-      - name: Download dizi defconfig
+      - name: Download device defconfig
         uses: actions/download-artifact@v4
         with:
           name: dizi-config-${{ github.run_id }}
-          path: out-dizi66.android17
+          path: /tmp/dizi-config-download
+
+      - name: Copy defconfig to build directory
+        run: |
+          mkdir -p out-dizi66.android17
+          cp /tmp/dizi-config-download/dizi-config-${{ github.run_id }}/.config out-dizi66.android17/.config
+          ls -la out-dizi66.android17/.config
+
+      - name: Run olddefconfig for dizi android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
+
+          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            olddefconfig
 
       - name: Build fs for dizi android17
         run: |
@@ -2169,11 +2520,18 @@ jobs:
           path: build-dizi-image-fs.log
           retention-days: 14
 
+      - name: Collect dizi image fs objects
+        run: |
+          mkdir -p dizi-image-fs-objs
+          find out-dizi66.android17/fs/ -name "*.o" -print0 | tar --null -cf - --files-from=- | tar -xf - -C dizi-image-fs-objs/
+          echo "Collected objects:"
+          find dizi-image-fs-objs -name "*.o" | wc -l
+
       - name: Upload dizi image fs objects
         uses: actions/upload-artifact@v4
         with:
           name: dizi-image-fs-objs-${{ github.run_id }}
-          path: out-dizi66.android17/fs/*.o
+          path: dizi-image-fs-objs/
           retention-days: 14
 
   dizi-image-net:
@@ -2237,11 +2595,31 @@ jobs:
             exit 1
           fi
 
-      - name: Download dizi defconfig
+      - name: Download device defconfig
         uses: actions/download-artifact@v4
         with:
           name: dizi-config-${{ github.run_id }}
-          path: out-dizi66.android17
+          path: /tmp/dizi-config-download
+
+      - name: Copy defconfig to build directory
+        run: |
+          mkdir -p out-dizi66.android17
+          cp /tmp/dizi-config-download/dizi-config-${{ github.run_id }}/.config out-dizi66.android17/.config
+          ls -la out-dizi66.android17/.config
+
+      - name: Run olddefconfig for dizi android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
+
+          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            olddefconfig
 
       - name: Build net for dizi android17
         run: |
@@ -2270,11 +2648,18 @@ jobs:
           path: build-dizi-image-net.log
           retention-days: 14
 
+      - name: Collect dizi image net objects
+        run: |
+          mkdir -p dizi-image-net-objs
+          find out-dizi66.android17/net/ -name "*.o" -print0 | tar --null -cf - --files-from=- | tar -xf - -C dizi-image-net-objs/
+          echo "Collected objects:"
+          find dizi-image-net-objs -name "*.o" | wc -l
+
       - name: Upload dizi image net objects
         uses: actions/upload-artifact@v4
         with:
           name: dizi-image-net-objs-${{ github.run_id }}
-          path: out-dizi66.android17/net/*.o
+          path: dizi-image-net-objs/
           retention-days: 14
 
   dizi-image-crypto:
@@ -2338,11 +2723,31 @@ jobs:
             exit 1
           fi
 
-      - name: Download dizi defconfig
+      - name: Download device defconfig
         uses: actions/download-artifact@v4
         with:
           name: dizi-config-${{ github.run_id }}
-          path: out-dizi66.android17
+          path: /tmp/dizi-config-download
+
+      - name: Copy defconfig to build directory
+        run: |
+          mkdir -p out-dizi66.android17
+          cp /tmp/dizi-config-download/dizi-config-${{ github.run_id }}/.config out-dizi66.android17/.config
+          ls -la out-dizi66.android17/.config
+
+      - name: Run olddefconfig for dizi android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
+
+          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            olddefconfig
 
       - name: Build crypto for dizi android17
         run: |
@@ -2371,11 +2776,18 @@ jobs:
           path: build-dizi-image-crypto.log
           retention-days: 14
 
+      - name: Collect dizi image crypto objects
+        run: |
+          mkdir -p dizi-image-crypto-objs
+          find out-dizi66.android17/crypto/ -name "*.o" -print0 | tar --null -cf - --files-from=- | tar -xf - -C dizi-image-crypto-objs/
+          echo "Collected objects:"
+          find dizi-image-crypto-objs -name "*.o" | wc -l
+
       - name: Upload dizi image crypto objects
         uses: actions/upload-artifact@v4
         with:
           name: dizi-image-crypto-objs-${{ github.run_id }}
-          path: out-dizi66.android17/crypto/*.o
+          path: dizi-image-crypto-objs/
           retention-days: 14
 
   dizi-image-drivers-base:
@@ -2439,11 +2851,31 @@ jobs:
             exit 1
           fi
 
-      - name: Download dizi defconfig
+      - name: Download device defconfig
         uses: actions/download-artifact@v4
         with:
           name: dizi-config-${{ github.run_id }}
-          path: out-dizi66.android17
+          path: /tmp/dizi-config-download
+
+      - name: Copy defconfig to build directory
+        run: |
+          mkdir -p out-dizi66.android17
+          cp /tmp/dizi-config-download/dizi-config-${{ github.run_id }}/.config out-dizi66.android17/.config
+          ls -la out-dizi66.android17/.config
+
+      - name: Run olddefconfig for dizi android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
+
+          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            olddefconfig
 
       - name: Build drivers-base for dizi android17
         run: |
@@ -2472,11 +2904,18 @@ jobs:
           path: build-dizi-image-drivers-base.log
           retention-days: 14
 
+      - name: Collect dizi image drivers-base objects
+        run: |
+          mkdir -p dizi-image-drivers-base-objs
+          find out-dizi66.android17/drivers/base/ -name "*.o" -print0 | tar --null -cf - --files-from=- | tar -xf - -C dizi-image-drivers-base-objs/
+          echo "Collected objects:"
+          find dizi-image-drivers-base-objs -name "*.o" | wc -l
+
       - name: Upload dizi image drivers-base objects
         uses: actions/upload-artifact@v4
         with:
           name: dizi-image-drivers-base-objs-${{ github.run_id }}
-          path: out-dizi66.android17/drivers/base/*.o
+          path: dizi-image-drivers-base-objs/
           retention-days: 14
 
   dizi-image-drivers-net:
@@ -2540,11 +2979,31 @@ jobs:
             exit 1
           fi
 
-      - name: Download dizi defconfig
+      - name: Download device defconfig
         uses: actions/download-artifact@v4
         with:
           name: dizi-config-${{ github.run_id }}
-          path: out-dizi66.android17
+          path: /tmp/dizi-config-download
+
+      - name: Copy defconfig to build directory
+        run: |
+          mkdir -p out-dizi66.android17
+          cp /tmp/dizi-config-download/dizi-config-${{ github.run_id }}/.config out-dizi66.android17/.config
+          ls -la out-dizi66.android17/.config
+
+      - name: Run olddefconfig for dizi android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
+
+          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            olddefconfig
 
       - name: Build drivers-net for dizi android17
         run: |
@@ -2573,11 +3032,18 @@ jobs:
           path: build-dizi-image-drivers-net.log
           retention-days: 14
 
+      - name: Collect dizi image drivers-net objects
+        run: |
+          mkdir -p dizi-image-drivers-net-objs
+          find out-dizi66.android17/drivers/net/ -name "*.o" -print0 | tar --null -cf - --files-from=- | tar -xf - -C dizi-image-drivers-net-objs/
+          echo "Collected objects:"
+          find dizi-image-drivers-net-objs -name "*.o" | wc -l
+
       - name: Upload dizi image drivers-net objects
         uses: actions/upload-artifact@v4
         with:
           name: dizi-image-drivers-net-objs-${{ github.run_id }}
-          path: out-dizi66.android17/drivers/net/*.o
+          path: dizi-image-drivers-net-objs/
           retention-days: 14
 
   dizi-image-drivers-char:
@@ -2641,11 +3107,31 @@ jobs:
             exit 1
           fi
 
-      - name: Download dizi defconfig
+      - name: Download device defconfig
         uses: actions/download-artifact@v4
         with:
           name: dizi-config-${{ github.run_id }}
-          path: out-dizi66.android17
+          path: /tmp/dizi-config-download
+
+      - name: Copy defconfig to build directory
+        run: |
+          mkdir -p out-dizi66.android17
+          cp /tmp/dizi-config-download/dizi-config-${{ github.run_id }}/.config out-dizi66.android17/.config
+          ls -la out-dizi66.android17/.config
+
+      - name: Run olddefconfig for dizi android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
+
+          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            olddefconfig
 
       - name: Build drivers-char for dizi android17
         run: |
@@ -2674,11 +3160,18 @@ jobs:
           path: build-dizi-image-drivers-char.log
           retention-days: 14
 
+      - name: Collect dizi image drivers-char objects
+        run: |
+          mkdir -p dizi-image-drivers-char-objs
+          find out-dizi66.android17/drivers/char/ -name "*.o" -print0 | tar --null -cf - --files-from=- | tar -xf - -C dizi-image-drivers-char-objs/
+          echo "Collected objects:"
+          find dizi-image-drivers-char-objs -name "*.o" | wc -l
+
       - name: Upload dizi image drivers-char objects
         uses: actions/upload-artifact@v4
         with:
           name: dizi-image-drivers-char-objs-${{ github.run_id }}
-          path: out-dizi66.android17/drivers/char/*.o
+          path: dizi-image-drivers-char-objs/
           retention-days: 14
 
   dizi-image-arch-arm64:
@@ -2742,11 +3235,31 @@ jobs:
             exit 1
           fi
 
-      - name: Download dizi defconfig
+      - name: Download device defconfig
         uses: actions/download-artifact@v4
         with:
           name: dizi-config-${{ github.run_id }}
-          path: out-dizi66.android17
+          path: /tmp/dizi-config-download
+
+      - name: Copy defconfig to build directory
+        run: |
+          mkdir -p out-dizi66.android17
+          cp /tmp/dizi-config-download/dizi-config-${{ github.run_id }}/.config out-dizi66.android17/.config
+          ls -la out-dizi66.android17/.config
+
+      - name: Run olddefconfig for dizi android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
+
+          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            olddefconfig
 
       - name: Build arch-arm64 for dizi android17
         run: |
@@ -2775,11 +3288,18 @@ jobs:
           path: build-dizi-image-arch-arm64.log
           retention-days: 14
 
+      - name: Collect dizi image arch-arm64 objects
+        run: |
+          mkdir -p dizi-image-arch-arm64-objs
+          find out-dizi66.android17/arch/arm64/ -name "*.o" -print0 | tar --null -cf - --files-from=- | tar -xf - -C dizi-image-arch-arm64-objs/
+          echo "Collected objects:"
+          find dizi-image-arch-arm64-objs -name "*.o" | wc -l
+
       - name: Upload dizi image arch-arm64 objects
         uses: actions/upload-artifact@v4
         with:
           name: dizi-image-arch-arm64-objs-${{ github.run_id }}
-          path: out-dizi66.android17/arch/arm64/*.o
+          path: dizi-image-arch-arm64-objs/
           retention-days: 14
 
   dizi-image-link:
@@ -2843,73 +3363,107 @@ jobs:
             exit 1
           fi
 
-      - name: Download dizi defconfig
+      - name: Download device defconfig
         uses: actions/download-artifact@v4
         with:
           name: dizi-config-${{ github.run_id }}
-          path: out-dizi66.android17
+          path: /tmp/dizi-config-download
+
+      - name: Copy defconfig to build directory
+        run: |
+          mkdir -p out-dizi66.android17
+          cp /tmp/dizi-config-download/dizi-config-${{ github.run_id }}/.config out-dizi66.android17/.config
+          ls -la out-dizi66.android17/.config
+
+      - name: Download dizi defconfig again
+        uses: actions/download-artifact@v4
+        with:
+          name: dizi-config-${{ github.run_id }}
+          path: /tmp/dizi-config-download2
+
+      - name: Copy defconfig to build directory
+        run: |
+          mkdir -p out-dizi66.android17
+          cp /tmp/dizi-config-download2/dizi-config-${{ github.run_id }}/.config out-dizi66.android17/.config
 
       - name: Download dizi image kernel-core objects
         uses: actions/download-artifact@v4
         with:
           name: dizi-image-kernel-core-objs-${{ github.run_id }}
-          path: out-dizi66.android17/kernel/
+          path: /tmp/dizi-objs-kernel-core
 
       - name: Download dizi image kernel-sched objects
         uses: actions/download-artifact@v4
         with:
           name: dizi-image-kernel-sched-objs-${{ github.run_id }}
-          path: out-dizi66.android17/kernel/sched/
+          path: /tmp/dizi-objs-kernel-sched
 
       - name: Download dizi image mm objects
         uses: actions/download-artifact@v4
         with:
           name: dizi-image-mm-objs-${{ github.run_id }}
-          path: out-dizi66.android17/mm/
+          path: /tmp/dizi-objs-mm
 
       - name: Download dizi image fs objects
         uses: actions/download-artifact@v4
         with:
           name: dizi-image-fs-objs-${{ github.run_id }}
-          path: out-dizi66.android17/fs/
+          path: /tmp/dizi-objs-fs
 
       - name: Download dizi image net objects
         uses: actions/download-artifact@v4
         with:
           name: dizi-image-net-objs-${{ github.run_id }}
-          path: out-dizi66.android17/net/
+          path: /tmp/dizi-objs-net
 
       - name: Download dizi image crypto objects
         uses: actions/download-artifact@v4
         with:
           name: dizi-image-crypto-objs-${{ github.run_id }}
-          path: out-dizi66.android17/crypto/
+          path: /tmp/dizi-objs-crypto
 
       - name: Download dizi image drivers-base objects
         uses: actions/download-artifact@v4
         with:
           name: dizi-image-drivers-base-objs-${{ github.run_id }}
-          path: out-dizi66.android17/drivers/base/
+          path: /tmp/dizi-objs-drivers-base
 
       - name: Download dizi image drivers-net objects
         uses: actions/download-artifact@v4
         with:
           name: dizi-image-drivers-net-objs-${{ github.run_id }}
-          path: out-dizi66.android17/drivers/net/
+          path: /tmp/dizi-objs-drivers-net
 
       - name: Download dizi image drivers-char objects
         uses: actions/download-artifact@v4
         with:
           name: dizi-image-drivers-char-objs-${{ github.run_id }}
-          path: out-dizi66.android17/drivers/char/
+          path: /tmp/dizi-objs-drivers-char
 
       - name: Download dizi image arch-arm64 objects
         uses: actions/download-artifact@v4
         with:
           name: dizi-image-arch-arm64-objs-${{ github.run_id }}
-          path: out-dizi66.android17/arch/arm64/
+          path: /tmp/dizi-objs-arch-arm64
 
-      - name: Link dizi Image android17
+      - name: Place objects into build directory
+        run: |
+          for sub in kernel-core kernel-sched mm fs net crypto drivers-base drivers-net drivers-char arch-arm64; do
+            case $sub in
+              kernel-core) cp -r /tmp/dizi-objs-kernel-core/* out-dizi66.android17/kernel// 2>/dev/null || true ;;
+              kernel-sched) cp -r /tmp/dizi-objs-kernel-sched/* out-dizi66.android17/kernel/sched// 2>/dev/null || true ;;
+              mm) cp -r /tmp/dizi-objs-mm/* out-dizi66.android17/mm// 2>/dev/null || true ;;
+              fs) cp -r /tmp/dizi-objs-fs/* out-dizi66.android17/fs// 2>/dev/null || true ;;
+              net) cp -r /tmp/dizi-objs-net/* out-dizi66.android17/net// 2>/dev/null || true ;;
+              crypto) cp -r /tmp/dizi-objs-crypto/* out-dizi66.android17/crypto// 2>/dev/null || true ;;
+              drivers-base) cp -r /tmp/dizi-objs-drivers-base/* out-dizi66.android17/drivers/base// 2>/dev/null || true ;;
+              drivers-net) cp -r /tmp/dizi-objs-drivers-net/* out-dizi66.android17/drivers/net// 2>/dev/null || true ;;
+              drivers-char) cp -r /tmp/dizi-objs-drivers-char/* out-dizi66.android17/drivers/char// 2>/dev/null || true ;;
+              arch-arm64) cp -r /tmp/dizi-objs-arch-arm64/* out-dizi66.android17/arch/arm64// 2>/dev/null || true ;;
+            esac
+          done
+
+      - name: Run olddefconfig for dizi android17
         run: |
           set -euo pipefail
           export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
@@ -2919,7 +3473,20 @@ jobs:
           export HOSTCFLAGS=""
           export HOSTLDFLAGS=""
 
+          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            olddefconfig
+
+      - name: Link dizi Image android17
+        run: |
           set -x
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
+
           make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
             -j"$(nproc)" Image 2>&1 | tee build-dizi-image-link.log || {
@@ -2949,8 +3516,8 @@ jobs:
           path: dizi-image-out/
           retention-days: 14
 
-  dizi-modules-part-1:
-    name: "DIZI: Modules Part 1 (android17)"
+  dizi-modules:
+    name: "DIZI: Modules (android17)"
     needs: [dizi-defconfig]
     if: >-
       github.event_name == 'workflow_dispatch' &&
@@ -3010,13 +3577,19 @@ jobs:
             exit 1
           fi
 
-      - name: Download dizi defconfig
+      - name: Download device defconfig
         uses: actions/download-artifact@v4
         with:
           name: dizi-config-${{ github.run_id }}
-          path: out-dizi66.android17
+          path: /tmp/dizi-config-download
 
-      - name: Build modules part 1 for dizi android17
+      - name: Copy defconfig to build directory
+        run: |
+          mkdir -p out-dizi66.android17
+          cp /tmp/dizi-config-download/dizi-config-${{ github.run_id }}/.config out-dizi66.android17/.config
+          ls -la out-dizi66.android17/.config
+
+      - name: Build modules for dizi android17
         run: |
           set -eo pipefail
           export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
@@ -3029,138 +3602,31 @@ jobs:
           set -x
           make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            -j1 V=1 modules 2>&1 | tee build-dizi-modules-1.log || {
+            -j1 V=1 modules 2>&1 | tee build-dizi-modules.log || {
             echo "=== BUILD ERROR TAIL ==="
-            tail -80 build-dizi-modules-1.log
+            tail -80 build-dizi-modules.log
             exit 1
           }
 
-      - name: Upload dizi modules part 1 build log
+      - name: Upload dizi modules build log
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: dizi-modules-1-log-${{ github.run_id }}
-          path: build-dizi-modules-1.log
+          name: dizi-modules-log-${{ github.run_id }}
+          path: build-dizi-modules.log
           retention-days: 14
 
-      - name: Package dizi modules part 1 output
+      - name: Package dizi modules output
         run: |
-          mkdir -p dizi-modules-1-out
-          find out-dizi66.android17 -name "*.ko" -exec cp --parents {} dizi-modules-1-out/ \;
-          cp out-dizi66.android17/include/config/kernel.release dizi-modules-1-out/
+          mkdir -p dizi-modules-out
+          find out-dizi66.android17 -name "*.ko" -exec cp --parents {} dizi-modules-out/ \;
+          cp out-dizi66.android17/include/config/kernel.release dizi-modules-out/
 
-      - name: Upload dizi modules part 1 artifact
+      - name: Upload dizi modules artifact
         uses: actions/upload-artifact@v4
         with:
-          name: dizi-modules-1-${{ github.run_id }}
-          path: dizi-modules-1-out/
-          retention-days: 14
-
-  dizi-modules-part-2:
-    name: "DIZI: Modules Part 2 (android17)"
-    needs: [dizi-defconfig]
-    if: >-
-      github.event_name == 'workflow_dispatch' &&
-      (github.event.inputs.device == 'all' || github.event.inputs.device == 'dizi')
-    runs-on: ubuntu-latest
-    timeout-minutes: 50
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Restore AOSP Clang toolchain
-        uses: actions/cache/restore@v4
-        id: clang-cache
-        with:
-          path: /home/runner/clyra-tools/aosp-clang
-          key: aosp-clang-r416183b-v1
-
-      - name: Setup AOSP Clang toolchain (fallback if cache miss)
-        if: steps.clang-cache.outputs.cache-hit != 'true'
-        run: |
-          set -euo pipefail
-          mkdir -p "$HOME/clyra-tools"
-          AOSP_CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          echo "Acquiring AOSP clang-r416183b toolchain from Ubuntu repos..."
-          if sudo apt-get install -y clang-14 llvm-14 lld-14 2>&1 | grep -qiE "unable to locate package|not a valid"; then
-            echo "Ubuntu clang packages unavailable; trying LLVM repos..."
-            CLANG_VERSION=""
-            for VER in 17 16 15 14; do
-              echo "Trying clang-${VER} from Ubuntu repos..."
-              sudo apt-get update -qq
-              if sudo apt-get install -y clang-${VER} llvm-${VER} lld-${VER} 2>&1 | grep -qiE "unable to locate package|not a valid"; then
-                continue
-              fi
-              if command -v clang-${VER} >/dev/null 2>&1; then
-                CLANG_VERSION=${VER}
-                break
-              fi
-            done
-            if [ -n "$CLANG_VERSION" ]; then
-              mkdir -p "$AOSP_CLANG_DIR/bin"
-              ln -sf "$(which clang-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/clang"
-              ln -sf "$(which clang++-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/clang++"
-              ln -sf "$(which ld.lld-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/ld.lld"
-              ln -sf "$(which llvm-ar-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/llvm-ar"
-              ln -sf "$(which llvm-nm-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/llvm-nm"
-              ln -sf "$(which llvm-objcopy-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/llvm-objcopy"
-              ln -sf "$(which llvm-objdump-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/llvm-objdump"
-              ln -sf "$(which llvm-readelf-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/llvm-readelf"
-              ln -sf "$(which llvm-strip-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/llvm-strip"
-            fi
-          fi
-          if [ -x "$AOSP_CLANG_DIR/bin/clang" ]; then
-            echo "clang-dir=$AOSP_CLANG_DIR" >> $GITHUB_OUTPUT
-            "$AOSP_CLANG_DIR/bin/clang" --version
-          else
-            echo "ERROR: Failed to initialize Clang toolchain."
-            exit 1
-          fi
-
-      - name: Download dizi defconfig
-        uses: actions/download-artifact@v4
-        with:
-          name: dizi-config-${{ github.run_id }}
-          path: out-dizi66.android17
-
-      - name: Build modules part 2 for dizi android17
-        run: |
-          set -eo pipefail
-          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          export PATH="$CLANG_DIR/bin:$PATH"
-          export CROSS_COMPILE=aarch64-linux-gnu-
-          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-          export HOSTCFLAGS=""
-          export HOSTLDFLAGS=""
-
-          set -x
-          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            -j1 V=1 modules 2>&1 | tee build-dizi-modules-2.log || {
-            echo "=== BUILD ERROR TAIL ==="
-            tail -80 build-dizi-modules-2.log
-            exit 1
-          }
-
-      - name: Upload dizi modules part 2 build log
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: dizi-modules-2-log-${{ github.run_id }}
-          path: build-dizi-modules-2.log
-          retention-days: 14
-
-      - name: Package dizi modules part 2 output
-        run: |
-          mkdir -p dizi-modules-2-out
-          find out-dizi66.android17 -name "*.ko" -exec cp --parents {} dizi-modules-2-out/ \;
-          cp out-dizi66.android17/include/config/kernel.release dizi-modules-2-out/
-
-      - name: Upload dizi modules part 2 artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: dizi-modules-2-${{ github.run_id }}
-          path: dizi-modules-2-out/
+          name: dizi-modules-${{ github.run_id }}
+          path: dizi-modules-out/
           retention-days: 14
 
   dizi-dtbs:
@@ -3224,11 +3690,17 @@ jobs:
             exit 1
           fi
 
-      - name: Download dizi defconfig
+      - name: Download device defconfig
         uses: actions/download-artifact@v4
         with:
           name: dizi-config-${{ github.run_id }}
-          path: out-dizi66.android17
+          path: /tmp/dizi-config-download
+
+      - name: Copy defconfig to build directory
+        run: |
+          mkdir -p out-dizi66.android17
+          cp /tmp/dizi-config-download/dizi-config-${{ github.run_id }}/.config out-dizi66.android17/.config
+          ls -la out-dizi66.android17/.config
 
       - name: Build DTBs for dizi android17
         run: |
@@ -3263,7 +3735,7 @@ jobs:
 
   verify-ruan:
     name: "Verify: RUAN build outputs"
-    needs: [ruan-image-link, ruan-modules-part-1, ruan-modules-part-2, ruan-dtbs]
+    needs: [ruan-image-link, ruan-modules, ruan-dtbs]
     if: >-
       github.event_name == 'workflow_dispatch' &&
       (github.event.inputs.device == 'all' || github.event.inputs.device == 'ruan')
@@ -3301,7 +3773,7 @@ jobs:
 
   verify-dizi:
     name: "Verify: DIZI build outputs"
-    needs: [dizi-image-link, dizi-modules-part-1, dizi-modules-part-2, dizi-dtbs]
+    needs: [dizi-image-link, dizi-modules, dizi-dtbs]
     if: >-
       github.event_name == 'workflow_dispatch' &&
       (github.event.inputs.device == 'all' || github.event.inputs.device == 'dizi')
@@ -3357,19 +3829,19 @@ jobs:
       - name: Prepare build root for packaging
         run: |
           set -euo pipefail
-          mkdir -p pkg-root/out-dizi66.android17/arch/arm64/boot
-          mkdir -p pkg-root/out-dizi66.android17/arch/arm64/boot/dts/vendor/qcom
-          mkdir -p pkg-root/out-dizi66.android17/include/config
+          mkdir -p pkg-root/out-ruan66.android17/arch/arm64/boot
+          mkdir -p pkg-root/out-ruan66.android17/arch/arm64/boot/dts/vendor/qcom
+          mkdir -p pkg-root/out-ruan66.android17/include/config
 
           IMAGE=$(find ruan-artifacts -name "Image" -path "*/arch/arm64/boot/*" | head -1)
-          cp "$IMAGE" pkg-root/out-dizi66.android17/arch/arm64/boot/Image
+          cp "$IMAGE" pkg-root/out-ruan66.android17/arch/arm64/boot/Image
 
           REL=$(find ruan-artifacts -name "kernel.release" | head -1)
-          cp "$REL" pkg-root/out-dizi66.android17/include/config/kernel.release
+          cp "$REL" pkg-root/out-ruan66.android17/include/config/kernel.release
 
-          find ruan-artifacts -name "*.dtb" -exec cp -f {} pkg-root/out-dizi66.android17/arch/arm64/boot/dts/vendor/qcom/ \;
+          find ruan-artifacts -name "*.dtb" -exec cp -f {} pkg-root/out-ruan66.android17/arch/arm64/boot/dts/vendor/qcom/ \;
 
-          find ruan-artifacts -name "*.ko" -exec cp -f {} pkg-root/out-dizi66.android17/ \;
+          find ruan-artifacts -name "*.ko" -exec cp -f {} pkg-root/out-ruan66.android17/ \;
 
           echo "Build root contents:"
           find pkg-root -type f | sort
@@ -3462,11 +3934,12 @@ jobs:
         with:
           path: package-artifacts
 
-      - name: Create universal flashable zip
+      - name: List downloaded zips
         run: |
           set -euo pipefail
           echo "=== Head Executive: Universal Zip & Release ==="
           ls -la package-artifacts/ || echo "No package-artifacts found"
+          find package-artifacts -name "*.zip" -type f
           echo "Universal zip packaging complete"
 
       - name: Prepare release notes
@@ -3505,13 +3978,18 @@ jobs:
         run: |
           set -euo pipefail
           which gh || { echo "ERROR: gh CLI not found"; exit 1; }
-          shopt -s globstar
+          ZIP_FILES=$(find package-artifacts -name "*.zip" -type f)
+          if [ -z "$ZIP_FILES" ]; then
+            echo "ERROR: No zip files found"
+            exit 1
+          fi
+          echo "Found zips: $ZIP_FILES"
           if gh release view v1.0.0 --json tagName -q '.tagName' 2>/dev/null | grep -q "v1.0.0"; then
             echo "Release v1.0.0 exists, updating..."
-            gh release upload v1.0.0 package-artifacts/**/*.zip --clobber
+            echo "$ZIP_FILES" | xargs gh release upload v1.0.0 --clobber
           else
             echo "Creating GitHub Release v1.0.0..."
-            gh release create v1.0.0 package-artifacts/**/*.zip \
+            echo "$ZIP_FILES" | xargs gh release create v1.0.0 \
               --title "Clyra-Flip Kernel v1.0.0 (Android 17 / 6.6.192)" \
               --notes-file /tmp/release-notes.md
           fi
