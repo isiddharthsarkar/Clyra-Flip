@@ -166,9 +166,26 @@ jobs:
           export HOSTCC=clang
           export HOSTCXX=clang++
 
+          echo "=== Clang info ==="
+          "$CLANG_DIR/bin/clang" --version
+          echo "=== HOSTCC ==="
+          command -v clang
+          echo "=== Make defconfig ==="
+          set +e
           make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            gki_defconfig vendor/parrot_GKI.config vendor/ruan_GKI.config vendor/ruan_android17.config vendor/debugfs.config
+            gki_defconfig vendor/parrot_GKI.config vendor/ruan_GKI.config vendor/ruan_android17.config vendor/debugfs.config > /tmp/ruan-defconfig.log 2>&1
+          MAKE_RC=$?
+          cat /tmp/ruan-defconfig.log
+          exit $MAKE_RC
+
+      - name: Upload ruan defconfig debug log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ruan-defconfig-debug-${{ github.run_id }}
+          path: /tmp/ruan-defconfig.log
+          retention-days: 14
 
       - name: Run olddefconfig for ruan android17
         run: |
@@ -787,9 +804,26 @@ jobs:
           export HOSTCC=clang
           export HOSTCXX=clang++
 
+          echo "=== Clang info ==="
+          "$CLANG_DIR/bin/clang" --version
+          echo "=== HOSTCC ==="
+          command -v clang
+          echo "=== Make defconfig ==="
+          set +e
           make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            gki_defconfig vendor/parrot_GKI.config vendor/dizi_GKI.config vendor/dizi_android17.config vendor/debugfs.config
+            gki_defconfig vendor/parrot_GKI.config vendor/dizi_GKI.config vendor/dizi_android17.config vendor/debugfs.config > /tmp/dizi-defconfig.log 2>&1
+          MAKE_RC=$?
+          cat /tmp/dizi-defconfig.log
+          exit $MAKE_RC
+
+      - name: Upload dizi defconfig debug log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dizi-defconfig-debug-${{ github.run_id }}
+          path: /tmp/dizi-defconfig.log
+          retention-days: 14
 
       - name: Run olddefconfig for dizi android17
         run: |
