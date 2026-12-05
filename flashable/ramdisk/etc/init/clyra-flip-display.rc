@@ -1,0 +1,13 @@
+# Clyra-Flip 6.6.192 - Early display initialization to prevent bootloop over bootlogo
+# Runs during early-init to force framebuffer init before bootlogo animation
+
+service clyra_flip_display_init /system/bin/sh /etc/init/clyra-flip-display-init.sh
+    class early
+    oneshot
+    user root
+    group root system graphics
+    disabled
+    seclabel u:r:init:s0
+
+on early-init
+    start clyra_flip_display_init

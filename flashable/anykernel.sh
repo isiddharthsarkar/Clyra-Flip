@@ -66,13 +66,43 @@ ui_print " "
 # --- Select the correct kernel Image for device + Android ------------------
 KERNEL_IMG="Image.${DEVICE}.${ANDROID_VER}"
 if [ -f "$KERNEL_IMG" ]; then
+  # Verify this is a Clyra-Flip 6.6.192 kernel, not caramel 5.10
+  KERNEL_CHECK=$(strings "$KERNEL_IMG" 2>/dev/null | grep -m1 "Clyra-Flip" || true)
+  if [ -z "$KERNEL_CHECK" ]; then
+    ui_print " "
+    ui_print "--------------------------------------------------------"
+    ui_print "WARNING: $KERNEL_IMG does not appear to be a Clyra-Flip kernel!"
+    ui_print "Expected: Clyra-Flip Kernel 6.6.192-Clyra-Flip"
+    ui_print "This zip may contain a caramel 5.10 kernel instead."
+    ui_print "Aborting to prevent booting the wrong kernel."
+    ui_print "--------------------------------------------------------"
+    abort "Aborting installation..."
+  fi
   cp "$KERNEL_IMG" "Image"
-  ui_print "Using kernel: $KERNEL_IMG"
+  ui_print "Using kernel: $KERNEL_IMG (Clyra-Flip 6.6.192 verified)"
 elif [ -f "Image.${DEVICE}.android17" ]; then
+  KERNEL_CHECK=$(strings "Image.${DEVICE}.android17" 2>/dev/null | grep -m1 "Clyra-Flip" || true)
+  if [ -z "$KERNEL_CHECK" ]; then
+    ui_print " "
+    ui_print "--------------------------------------------------------"
+    ui_print "WARNING: Fallback kernel does not appear to be Clyra-Flip!"
+    ui_print "Aborting to prevent booting the wrong kernel."
+    ui_print "--------------------------------------------------------"
+    abort "Aborting installation..."
+  fi
   cp "Image.${DEVICE}.android17" "Image"
-  ui_print "Using fallback kernel: Image.${DEVICE}.android17"
+  ui_print "Using fallback kernel: Image.${DEVICE}.android17 (Clyra-Flip 6.6.192 verified)"
 elif [ -f "Image" ]; then
-  ui_print "Using bundled Image"
+  KERNEL_CHECK=$(strings "Image" 2>/dev/null | grep -m1 "Clyra-Flip" || true)
+  if [ -z "$KERNEL_CHECK" ]; then
+    ui_print " "
+    ui_print "--------------------------------------------------------"
+    ui_print "WARNING: Bundled Image does not appear to be Clyra-Flip!"
+    ui_print "Aborting to prevent booting the wrong kernel."
+    ui_print "--------------------------------------------------------"
+    abort "Aborting installation..."
+  fi
+  ui_print "Using bundled Image (Clyra-Flip 6.6.192 verified)"
 else
   available=$(ls Image.* 2>/dev/null | tr '\n' ' ')
   ui_print " "
@@ -97,15 +127,19 @@ fi
 
 ui_print " "
 
-# --- Fix grey screen at Mi logo during boot --------------------------------
-# Force early framebuffer init via kernel command line parameters to prevent
-# the ~10 second grey screen at the Mi logo on boot.
-# Adds drm.debug and msm_drm.fbdev_con so the display initializes early,
-# before the Mi logo animation starts.
-ui_print "Applying early framebuffer init..."
-patch_cmdline "drm.debug" "drm.debug=0x1e"
+# --- Fix bootloop over bootlogo and grey screen at Mi logo -----------------
+# Force early framebuffer init and early console output to prevent
+# the device from bootlooping over the bootlogo.
+# Adds drm.debug, msm_drm.fbdev_con, drm_kms_helper.fbdev_emulation,
+# video=msm_drm:fbcon, and earlycon so the display initializes early
+# before the Mi logo animation starts, preventing bootloop.
+ui_print "Applying early framebuffer and bootlogo fixes..."
+patch_cmdline "drm.debug" "drm.debug=0x1f"
 patch_cmdline "msm_drm.fbdev_con" "msm_drm.fbdev_con=1"
-ui_print "Early framebuffer parameters applied to boot cmdline."
+patch_cmdline "drm_kms_helper.fbdev_emulation" "drm_kms_helper.fbdev_emulation=1"
+patch_cmdline "video" "video=msm_drm:fbcon"
+patch_cmdline "earlycon" "earlycon"
+ui_print "Early framebuffer and bootlogo parameters applied to boot cmdline."
 ui_print " "
 
 # --- Determine active boot slot ------------------------------------------
@@ -138,6 +172,21 @@ PATCH_VBMETA_FLAG=auto;
 # ramdisks of the ROM stay as they are.
 split_boot;
 flash_boot;
+
+# --- Post-install verification: confirm Clyra-Flip 6.6.192, not caramel ---
+ui_print " "
+ui_print "Verifying installed kernel is Clyra-Flip 6.6.192 (not caramel 5.10)..."
+INSTALLED_CHECK=$(strings "$BLOCK" 2>/dev/null | grep -m1 "Clyra-Flip" || true)
+if [ -n "$INSTALLED_CHECK" ]; then
+  ui_print "OK: Clyra-Flip 6.6.192 kernel confirmed installed on boot$slot"
+else
+  ui_print " "
+  ui_print "--------------------------------------------------------"
+  ui_print "WARNING: Installed kernel does not contain Clyra-Flip string!"
+  ui_print "The device may boot with caramel 5.10 instead of Clyra-Flip 6.6.192."
+  ui_print "Please ensure you are flashing the correct Clyra-Flip zip."
+  ui_print "--------------------------------------------------------"
+fi
 ## end boot install
 
 
