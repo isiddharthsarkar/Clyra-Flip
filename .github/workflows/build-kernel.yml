@@ -71,49 +71,21 @@ jobs:
           if [ -x "$AOSP_CLANG_DIR/bin/clang" ]; then
             echo "AOSP Clang restored from cache."
           else
-            echo "Acquiring AOSP clang toolchain from Ubuntu repos..."
-            CLANG_VERSION=""
-            for VER in 17 16 15 14; do
-              echo "Trying clang-${VER} from Ubuntu repos..."
-              sudo apt-get update -qq
-              if sudo apt-get install -y clang-${VER} llvm-${VER} lld-${VER} 2>&1 | grep -qiE "unable to locate package|not a valid"; then
-                continue
-              fi
-              if command -v clang-${VER} >/dev/null 2>&1; then
-                CLANG_VERSION=${VER}
-                break
-              fi
-            done
+            echo "Using system Clang toolchain (installed by dependency step)..."
+            CLANG_BIN=$(command -v clang)
+            CLANG_VER=$("$CLANG_BIN" --version | head -1 | awk '{print $NF}')
+            echo "System clang version: $CLANG_VER"
 
-            # Fallback: use the generic system clang if no versioned package is available
-            if [ -z "$CLANG_VERSION" ] && command -v clang >/dev/null 2>&1; then
-              echo "No versioned clang package found; using generic system clang"
-              CLANG_VERSION="system"
-            fi
-
-            if [ "$CLANG_VERSION" = "system" ]; then
-              mkdir -p "$AOSP_CLANG_DIR/bin"
-              ln -sf "$(which clang)" "$AOSP_CLANG_DIR/bin/clang"
-              ln -sf "$(which clang++)" "$AOSP_CLANG_DIR/bin/clang++"
-              ln -sf "$(which ld.lld)" "$AOSP_CLANG_DIR/bin/ld.lld" 2>/dev/null || true
-              ln -sf "$(which llvm-ar)" "$AOSP_CLANG_DIR/bin/llvm-ar" 2>/dev/null || true
-              ln -sf "$(which llvm-nm)" "$AOSP_CLANG_DIR/bin/llvm-nm" 2>/dev/null || true
-              ln -sf "$(which llvm-objcopy)" "$AOSP_CLANG_DIR/bin/llvm-objcopy" 2>/dev/null || true
-              ln -sf "$(which llvm-objdump)" "$AOSP_CLANG_DIR/bin/llvm-objdump" 2>/dev/null || true
-              ln -sf "$(which llvm-readelf)" "$AOSP_CLANG_DIR/bin/llvm-readelf" 2>/dev/null || true
-              ln -sf "$(which llvm-strip)" "$AOSP_CLANG_DIR/bin/llvm-strip" 2>/dev/null || true
-            elif [ -n "$CLANG_VERSION" ]; then
-              mkdir -p "$AOSP_CLANG_DIR/bin"
-              ln -sf "$(which clang-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/clang"
-              ln -sf "$(which clang++-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/clang++"
-              ln -sf "$(which ld.lld-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/ld.lld"
-              ln -sf "$(which llvm-ar-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/llvm-ar"
-              ln -sf "$(which llvm-nm-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/llvm-nm"
-              ln -sf "$(which llvm-objcopy-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/llvm-objcopy"
-              ln -sf "$(which llvm-objdump-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/llvm-objdump"
-              ln -sf "$(which llvm-readelf-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/llvm-readelf"
-              ln -sf "$(which llvm-strip-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/llvm-strip"
-            fi
+            mkdir -p "$AOSP_CLANG_DIR/bin"
+            ln -sf "$CLANG_BIN" "$AOSP_CLANG_DIR/bin/clang"
+            ln -sf "$(command -v clang++)" "$AOSP_CLANG_DIR/bin/clang++"
+            ln -sf "$(command -v ld.lld)" "$AOSP_CLANG_DIR/bin/ld.lld" 2>/dev/null || true
+            ln -sf "$(command -v llvm-ar)" "$AOSP_CLANG_DIR/bin/llvm-ar" 2>/dev/null || true
+            ln -sf "$(command -v llvm-nm)" "$AOSP_CLANG_DIR/bin/llvm-nm" 2>/dev/null || true
+            ln -sf "$(command -v llvm-objcopy)" "$AOSP_CLANG_DIR/bin/llvm-objcopy" 2>/dev/null || true
+            ln -sf "$(command -v llvm-objdump)" "$AOSP_CLANG_DIR/bin/llvm-objdump" 2>/dev/null || true
+            ln -sf "$(command -v llvm-readelf)" "$AOSP_CLANG_DIR/bin/llvm-readelf" 2>/dev/null || true
+            ln -sf "$(command -v llvm-strip)" "$AOSP_CLANG_DIR/bin/llvm-strip" 2>/dev/null || true
           fi
 
           if [ -x "$AOSP_CLANG_DIR/bin/clang" ]; then
@@ -160,50 +132,22 @@ jobs:
           set -euo pipefail
           mkdir -p "$HOME/clyra-tools"
           AOSP_CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          echo "Acquiring AOSP clang toolchain from Ubuntu repos..."
-          CLANG_VERSION=""
-          for VER in 17 16 15 14; do
-            echo "Trying clang-${VER} from Ubuntu repos..."
-            sudo apt-get update -qq
-            if sudo apt-get install -y clang-${VER} llvm-${VER} lld-${VER} 2>&1 | grep -qiE "unable to locate package|not a valid"; then
-              continue
-            fi
-            if command -v clang-${VER} >/dev/null 2>&1; then
-              CLANG_VERSION=${VER}
-              break
-            fi
-          done
+          echo "Using system Clang toolchain (installed by dependency step)..."
+          CLANG_BIN=$(command -v clang)
+          CLANG_VER=$("$CLANG_BIN" --version | head -1 | awk '{print $NF}')
+          echo "System clang version: $CLANG_VER"
 
-          # Fallback: use the generic system clang if no versioned package is available
-          if [ -z "$CLANG_VERSION" ] && command -v clang >/dev/null 2>&1; then
-            echo "No versioned clang package found; using generic system clang"
-            CLANG_VERSION="system"
-          fi
+          mkdir -p "$AOSP_CLANG_DIR/bin"
+          ln -sf "$CLANG_BIN" "$AOSP_CLANG_DIR/bin/clang"
+          ln -sf "$(command -v clang++)" "$AOSP_CLANG_DIR/bin/clang++"
+          ln -sf "$(command -v ld.lld)" "$AOSP_CLANG_DIR/bin/ld.lld" 2>/dev/null || true
+          ln -sf "$(command -v llvm-ar)" "$AOSP_CLANG_DIR/bin/llvm-ar" 2>/dev/null || true
+          ln -sf "$(command -v llvm-nm)" "$AOSP_CLANG_DIR/bin/llvm-nm" 2>/dev/null || true
+          ln -sf "$(command -v llvm-objcopy)" "$AOSP_CLANG_DIR/bin/llvm-objcopy" 2>/dev/null || true
+          ln -sf "$(command -v llvm-objdump)" "$AOSP_CLANG_DIR/bin/llvm-objdump" 2>/dev/null || true
+          ln -sf "$(command -v llvm-readelf)" "$AOSP_CLANG_DIR/bin/llvm-readelf" 2>/dev/null || true
+          ln -sf "$(command -v llvm-strip)" "$AOSP_CLANG_DIR/bin/llvm-strip" 2>/dev/null || true
 
-          if [ "$CLANG_VERSION" = "system" ]; then
-            mkdir -p "$AOSP_CLANG_DIR/bin"
-            ln -sf "$(which clang)" "$AOSP_CLANG_DIR/bin/clang"
-            ln -sf "$(which clang++)" "$AOSP_CLANG_DIR/bin/clang++"
-            ln -sf "$(which ld.lld)" "$AOSP_CLANG_DIR/bin/ld.lld" 2>/dev/null || true
-            ln -sf "$(which llvm-ar)" "$AOSP_CLANG_DIR/bin/llvm-ar" 2>/dev/null || true
-            ln -sf "$(which llvm-nm)" "$AOSP_CLANG_DIR/bin/llvm-nm" 2>/dev/null || true
-            ln -sf "$(which llvm-objcopy)" "$AOSP_CLANG_DIR/bin/llvm-objcopy" 2>/dev/null || true
-            ln -sf "$(which llvm-objdump)" "$AOSP_CLANG_DIR/bin/llvm-objdump" 2>/dev/null || true
-            ln -sf "$(which llvm-readelf)" "$AOSP_CLANG_DIR/bin/llvm-readelf" 2>/dev/null || true
-            ln -sf "$(which llvm-strip)" "$AOSP_CLANG_DIR/bin/llvm-strip" 2>/dev/null || true
-          elif [ -n "$CLANG_VERSION" ]; then
-              mkdir -p "$AOSP_CLANG_DIR/bin"
-              ln -sf "$(which clang-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/clang"
-              ln -sf "$(which clang++-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/clang++"
-              ln -sf "$(which ld.lld-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/ld.lld"
-              ln -sf "$(which llvm-ar-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/llvm-ar"
-              ln -sf "$(which llvm-nm-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/llvm-nm"
-              ln -sf "$(which llvm-objcopy-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/llvm-objcopy"
-              ln -sf "$(which llvm-objdump-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/llvm-objdump"
-              ln -sf "$(which llvm-readelf-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/llvm-readelf"
-              ln -sf "$(which llvm-strip-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/llvm-strip"
-            fi
-          fi
           if [ -x "$AOSP_CLANG_DIR/bin/clang" ]; then
             echo "clang-dir=$AOSP_CLANG_DIR" >> $GITHUB_OUTPUT
             "$AOSP_CLANG_DIR/bin/clang" --version
