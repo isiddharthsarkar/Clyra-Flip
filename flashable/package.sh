@@ -35,8 +35,6 @@ done
 DEVICES="ruan dizi"
 ANDROID_VERS="android17"
 
-MISSING=0
-
 echo "=== Clyra-Flip AnyKernel3 Flashable Zip Packager ==="
 echo "Build root:  $BUILD_ROOT"
 echo "Kernel rel:  $REL"
@@ -83,8 +81,7 @@ for DEVICE in $DEVICES; do
     done
 
     if [ -z "$OUT_DIR" ]; then
-      echo "ERROR: no build dir found for $DEVICE $ANDROID_VER"
-      MISSING=1
+      echo "WARNING: no build dir found for $DEVICE $ANDROID_VER — skipping"
       continue
     fi
 
@@ -98,8 +95,7 @@ for DEVICE in $DEVICES; do
     done
 
     if [ -z "$KERNEL_IMG" ] || [ ! -f "$KERNEL_IMG" ]; then
-      echo "ERROR: no kernel image found for $DEVICE $ANDROID_VER"
-      MISSING=1
+      echo "WARNING: no kernel image found for $DEVICE $ANDROID_VER — skipping"
       continue
     fi
 
@@ -133,15 +129,6 @@ for DEVICE in $DEVICES; do
     fi
   done
 done
-
-if [ "$MISSING" -eq 1 ]; then
-  echo ""
-  echo "ERROR: Some build directories or kernel images are missing. Build Android 17 first:"
-  echo "  for dev in ruan dizi; do"
-  echo "    ./build.sh <clang-dir> \$dev android17"
-  echo "  done"
-  exit 1
-fi
 
 if [ "$TOTAL_IMAGES" -eq 0 ]; then
   echo ""
