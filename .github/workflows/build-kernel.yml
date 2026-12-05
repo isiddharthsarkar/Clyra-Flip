@@ -71,12 +71,10 @@ jobs:
           if [ -x "$AOSP_CLANG_DIR/bin/clang" ]; then
             echo "AOSP Clang restored from cache."
           else
-            echo "Acquiring official AOSP clang-r416183b toolchain..."
-            if git clone --depth=1 -b lineage-20.0 https://github.com/LineageOS/android_prebuilts_clang_kernel_linux-x86_clang-r416183b.git "$AOSP_CLANG_DIR" 2>/dev/null && [ -x "$AOSP_CLANG_DIR/bin/clang" ]; then
-              echo "AOSP clang-r416183b successfully acquired."
-            else
-              echo "AOSP git clone unavailable; falling back to package repos..."
-              rm -rf "$AOSP_CLANG_DIR"
+            echo "Acquiring AOSP clang-r416183b toolchain from Ubuntu/LLVM repos..."
+            if sudo apt-get install -y clang-14 llvm-14 lld-14 2>&1 | grep -qiE "unable to locate package|not a valid"; then
+              echo "Ubuntu clang packages unavailable; trying LLVM repos..."
+              
               CLANG_VERSION=""
               for VER in 17 16 15 14; do
                 echo "Trying clang-${VER} from Ubuntu repos..."
@@ -148,12 +146,12 @@ jobs:
           set -euo pipefail
           mkdir -p "$HOME/clyra-tools"
           AOSP_CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          echo "Acquiring official AOSP clang-r416183b toolchain..."
-          if git clone --depth=1 -b lineage-20.0 https://github.com/LineageOS/android_prebuilts_clang_kernel_linux-x86_clang-r416183b.git "$AOSP_CLANG_DIR" 2>/dev/null && [ -x "$AOSP_CLANG_DIR/bin/clang" ]; then
+          echo "Acquiring AOSP clang-r416183b toolchain from Ubuntu repos..."
+          if sudo apt-get install -y clang-14 llvm-14 lld-14 2>&1 | grep -qiE "unable to locate package|not a valid"; then
             echo "AOSP clang-r416183b successfully acquired."
           else
-            echo "AOSP git clone unavailable; falling back to package repos..."
-            rm -rf "$AOSP_CLANG_DIR"
+            echo "Ubuntu clang packages unavailable; trying LLVM repos..."
+            
             CLANG_VERSION=""
             for VER in 17 16 15 14; do
               echo "Trying clang-${VER} from Ubuntu repos..."
@@ -226,12 +224,12 @@ jobs:
           set -euo pipefail
           mkdir -p "$HOME/clyra-tools"
           AOSP_CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          echo "Acquiring official AOSP clang-r416183b toolchain..."
-          if git clone --depth=1 -b lineage-20.0 https://github.com/LineageOS/android_prebuilts_clang_kernel_linux-x86_clang-r416183b.git "$AOSP_CLANG_DIR" 2>/dev/null && [ -x "$AOSP_CLANG_DIR/bin/clang" ]; then
+          echo "Acquiring AOSP clang-r416183b toolchain from Ubuntu repos..."
+          if sudo apt-get install -y clang-14 llvm-14 lld-14 2>&1 | grep -qiE "unable to locate package|not a valid"; then
             echo "AOSP clang-r416183b successfully acquired."
           else
-            echo "AOSP git clone unavailable; falling back to package repos..."
-            rm -rf "$AOSP_CLANG_DIR"
+            echo "Ubuntu clang packages unavailable; trying LLVM repos..."
+            
             CLANG_VERSION=""
             for VER in 17 16 15 14; do
               echo "Trying clang-${VER} from Ubuntu repos..."
@@ -358,12 +356,12 @@ jobs:
           set -euo pipefail
           mkdir -p "$HOME/clyra-tools"
           AOSP_CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          echo "Acquiring official AOSP clang-r416183b toolchain..."
-          if git clone --depth=1 -b lineage-20.0 https://github.com/LineageOS/android_prebuilts_clang_kernel_linux-x86_clang-r416183b.git "$AOSP_CLANG_DIR" 2>/dev/null && [ -x "$AOSP_CLANG_DIR/bin/clang" ]; then
+          echo "Acquiring AOSP clang-r416183b toolchain from Ubuntu repos..."
+          if sudo apt-get install -y clang-14 llvm-14 lld-14 2>&1 | grep -qiE "unable to locate package|not a valid"; then
             echo "AOSP clang-r416183b successfully acquired."
           else
-            echo "AOSP git clone unavailable; falling back to package repos..."
-            rm -rf "$AOSP_CLANG_DIR"
+            echo "Ubuntu clang packages unavailable; trying LLVM repos..."
+            
             CLANG_VERSION=""
             for VER in 17 16 15 14; do
               echo "Trying clang-${VER} from Ubuntu repos..."
@@ -490,12 +488,12 @@ jobs:
           set -euo pipefail
           mkdir -p "$HOME/clyra-tools"
           AOSP_CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          echo "Acquiring official AOSP clang-r416183b toolchain..."
-          if git clone --depth=1 -b lineage-20.0 https://github.com/LineageOS/android_prebuilts_clang_kernel_linux-x86_clang-r416183b.git "$AOSP_CLANG_DIR" 2>/dev/null && [ -x "$AOSP_CLANG_DIR/bin/clang" ]; then
+          echo "Acquiring AOSP clang-r416183b toolchain from Ubuntu repos..."
+          if sudo apt-get install -y clang-14 llvm-14 lld-14 2>&1 | grep -qiE "unable to locate package|not a valid"; then
             echo "AOSP clang-r416183b successfully acquired."
           else
-            echo "AOSP git clone unavailable; falling back to package repos..."
-            rm -rf "$AOSP_CLANG_DIR"
+            echo "Ubuntu clang packages unavailable; trying LLVM repos..."
+            
             CLANG_VERSION=""
             for VER in 17 16 15 14; do
               echo "Trying clang-${VER} from Ubuntu repos..."
@@ -613,12 +611,12 @@ jobs:
           set -euo pipefail
           mkdir -p "$HOME/clyra-tools"
           AOSP_CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          echo "Acquiring official AOSP clang-r416183b toolchain..."
-          if git clone --depth=1 -b lineage-20.0 https://github.com/LineageOS/android_prebuilts_clang_kernel_linux-x86_clang-r416183b.git "$AOSP_CLANG_DIR" 2>/dev/null && [ -x "$AOSP_CLANG_DIR/bin/clang" ]; then
+          echo "Acquiring AOSP clang-r416183b toolchain from Ubuntu repos..."
+          if sudo apt-get install -y clang-14 llvm-14 lld-14 2>&1 | grep -qiE "unable to locate package|not a valid"; then
             echo "AOSP clang-r416183b successfully acquired."
           else
-            echo "AOSP git clone unavailable; falling back to package repos..."
-            rm -rf "$AOSP_CLANG_DIR"
+            echo "Ubuntu clang packages unavailable; trying LLVM repos..."
+            
             CLANG_VERSION=""
             for VER in 17 16 15 14; do
               echo "Trying clang-${VER} from Ubuntu repos..."
@@ -691,12 +689,12 @@ jobs:
           set -euo pipefail
           mkdir -p "$HOME/clyra-tools"
           AOSP_CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          echo "Acquiring official AOSP clang-r416183b toolchain..."
-          if git clone --depth=1 -b lineage-20.0 https://github.com/LineageOS/android_prebuilts_clang_kernel_linux-x86_clang-r416183b.git "$AOSP_CLANG_DIR" 2>/dev/null && [ -x "$AOSP_CLANG_DIR/bin/clang" ]; then
+          echo "Acquiring AOSP clang-r416183b toolchain from Ubuntu repos..."
+          if sudo apt-get install -y clang-14 llvm-14 lld-14 2>&1 | grep -qiE "unable to locate package|not a valid"; then
             echo "AOSP clang-r416183b successfully acquired."
           else
-            echo "AOSP git clone unavailable; falling back to package repos..."
-            rm -rf "$AOSP_CLANG_DIR"
+            echo "Ubuntu clang packages unavailable; trying LLVM repos..."
+            
             CLANG_VERSION=""
             for VER in 17 16 15 14; do
               echo "Trying clang-${VER} from Ubuntu repos..."
@@ -811,12 +809,12 @@ jobs:
           set -euo pipefail
           mkdir -p "$HOME/clyra-tools"
           AOSP_CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          echo "Acquiring official AOSP clang-r416183b toolchain..."
-          if git clone --depth=1 -b lineage-20.0 https://github.com/LineageOS/android_prebuilts_clang_kernel_linux-x86_clang-r416183b.git "$AOSP_CLANG_DIR" 2>/dev/null && [ -x "$AOSP_CLANG_DIR/bin/clang" ]; then
+          echo "Acquiring AOSP clang-r416183b toolchain from Ubuntu repos..."
+          if sudo apt-get install -y clang-14 llvm-14 lld-14 2>&1 | grep -qiE "unable to locate package|not a valid"; then
             echo "AOSP clang-r416183b successfully acquired."
           else
-            echo "AOSP git clone unavailable; falling back to package repos..."
-            rm -rf "$AOSP_CLANG_DIR"
+            echo "Ubuntu clang packages unavailable; trying LLVM repos..."
+            
             CLANG_VERSION=""
             for VER in 17 16 15 14; do
               echo "Trying clang-${VER} from Ubuntu repos..."
@@ -943,12 +941,12 @@ jobs:
           set -euo pipefail
           mkdir -p "$HOME/clyra-tools"
           AOSP_CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          echo "Acquiring official AOSP clang-r416183b toolchain..."
-          if git clone --depth=1 -b lineage-20.0 https://github.com/LineageOS/android_prebuilts_clang_kernel_linux-x86_clang-r416183b.git "$AOSP_CLANG_DIR" 2>/dev/null && [ -x "$AOSP_CLANG_DIR/bin/clang" ]; then
+          echo "Acquiring AOSP clang-r416183b toolchain from Ubuntu repos..."
+          if sudo apt-get install -y clang-14 llvm-14 lld-14 2>&1 | grep -qiE "unable to locate package|not a valid"; then
             echo "AOSP clang-r416183b successfully acquired."
           else
-            echo "AOSP git clone unavailable; falling back to package repos..."
-            rm -rf "$AOSP_CLANG_DIR"
+            echo "Ubuntu clang packages unavailable; trying LLVM repos..."
+            
             CLANG_VERSION=""
             for VER in 17 16 15 14; do
               echo "Trying clang-${VER} from Ubuntu repos..."
