@@ -12,12 +12,12 @@
 #                    applied by the bootloader. The bootloader needs a real
 #                    board overlay: an empty entry drops it to fastboot.
 #
-# Works with HyperOS and stock AOSP vendor ramdisks on Android 14/15/16.
+# Works with HyperOS and stock AOSP vendor ramdisks on Android 17.
 # The ROM's own 5.10 modules on vendor_dlkm fail to load, which is harmless.
 # Flash all three; flash the saved stock images back to return.
 #
 # Environment: O (kernel out, ../out-ruan66), MODS (../sm7435-modules),
-# MERGE (fdtoverlaymerge, built from LineageOS android_external_dtc),
+# MERGE (fdtoverlaymerge, built from the DTC overlay merge tool),
 # DEV (device tree with modules/ lists), CMDLINE (extra vendor cmdline).
 set -euo pipefail
 K=$(cd "$(dirname "$0")/.." && pwd)

@@ -98,14 +98,14 @@ fi
 ui_print " "
 
 # --- Fix grey screen at Mi logo during boot --------------------------------
-# Force early framebuffer init and boot logo display to prevent
+# Force early framebuffer init via kernel command line parameters to prevent
 # the ~10 second grey screen at the Mi logo on boot.
-ui_print "Applying boot display fixes..."
-if [ -f "dtb/${DEVICE}.${ANDROID_VER}.dtb" ]; then
-  ui_print "DTB-based display fix applied for $DEVICE"
-else
-  ui_print "Stock DTB retained; display fix relies on earlycon"
-fi
+# Adds drm.debug and msm_drm.fbdev_con so the display initializes early,
+# before the Mi logo animation starts.
+ui_print "Applying early framebuffer init..."
+patch_cmdline "drm.debug" "drm.debug=0x1e"
+patch_cmdline "msm_drm.fbdev_con" "msm_drm.fbdev_con=1"
+ui_print "Early framebuffer parameters applied to boot cmdline."
 ui_print " "
 
 # --- Determine active boot slot ------------------------------------------
