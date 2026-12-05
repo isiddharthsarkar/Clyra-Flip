@@ -37,11 +37,11 @@ Both devices share the same kernel. The zip auto-detects the device via
 Build the kernel first:
 
 ```sh
-# ruan (5G model) — Android 16 / HyperOS 3
-./build.sh ruan android16
+# ruan (5G model) — Android 17
+./build.sh ruan android17
 
-# dizi (WiFi model) — Android 16 / HyperOS 3
-./build.sh dizi android16
+# dizi (WiFi model) — Android 17
+./build.sh dizi android17
 ```
 
 The kernel build produces:
