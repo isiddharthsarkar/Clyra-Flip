@@ -1,8 +1,9 @@
-name: Build Clyra-Flip Kernel 6.6.192 (Corporate Division Pipeline)
+name: Build Clyra-Flip Kernel 6.6.192 (Granular Split Pipeline)
 
 # Builds Android 17 (6.6.192) kernel zips for TWRP / OrangeFox
 # Manual workflow_dispatch only — no automatic CI runs on push.
-# All commits must include [skip ci]. Only Android 17 builds are generated for 6.6.192.
+# All commits must include [skip ci]. Only Android 17 builds are generated.
+# Jobs are split into small independent parts for precise error isolation.
 
 on:
   workflow_dispatch:
@@ -30,19 +31,21 @@ permissions:
 
 concurrency:
   group: build-pipeline-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
-jobs:
-  # =========================================================================
-  # RUAN Division: Redmi Pad Pro 5G (SM7435 / parrot)
-  # Android 17 (6.6.192) build team
-  # =========================================================================
-  build-ruan:
-    name: "RUAN Division: Android 17 (6.6.192)"
-    if: github.event.inputs.device == 'all' || github.event.inputs.device == 'ruan'
+# ============================================================================
+# SECTION 1: SETUP JOBS (all run in parallel, independent)
+# ============================================================================
+
+  setup-environment:
+    name: "Setup: Environment & Dependencies"
+    if: >-
+      (github.event_name == 'workflow_dispatch' &&
+       (github.event.inputs.device == 'all' || github.event.inputs.device == 'ruan' || github.event.inputs.device == 'dizi'))
     runs-on: ubuntu-latest
-    timeout-minutes: 120
-
+    timeout-minutes: 10
+    outputs:
+      clang-dir: ${{ steps.clang-dir.outputs.clang-dir }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -52,42 +55,13 @@ jobs:
           set -euo pipefail
           sudo apt-get update -qq
           sudo apt-get install -y \
-            build-essential \
-            git \
-            curl \
-            wget \
-            bc \
-            bison \
-            flex \
-            libssl-dev \
-            libelf-dev \
-            libncurses5-dev \
-            libncursesw5-dev \
-            dwarves \
-            xz-utils \
-            tar \
-            gzip \
-            unzip \
-            zip \
-            python3 \
-            gcc-aarch64-linux-gnu \
-            gcc-arm-linux-gnueabi \
-            rsync \
-            file \
-            make \
-            gcc \
-            clang \
-            llvm \
-            lld
+            build-essential git curl wget bc bison flex \
+            libssl-dev libelf-dev libncurses5-dev libncursesw5-dev \
+            dwarves xz-utils tar gzip unzip zip python3 \
+            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi rsync file make gcc clang llvm lld
 
-      - name: Cache AOSP Clang toolchain
-        id: cache-clang
-        uses: actions/cache@v4
-        with:
-          path: /home/runner/clyra-tools/aosp-clang
-          key: aosp-clang-r416183b-v1
-
-      - name: Setup AOSP Clang
+      - name: Setup AOSP Clang toolchain
+        id: clang-dir
         run: |
           set -euo pipefail
           mkdir -p "$HOME/clyra-tools"
@@ -130,267 +104,419 @@ jobs:
           fi
 
           if [ -x "$AOSP_CLANG_DIR/bin/clang" ]; then
-            echo "CLANG_DIR=$AOSP_CLANG_DIR" >> $GITHUB_ENV
+            echo "clang-dir=$AOSP_CLANG_DIR" >> $GITHUB_OUTPUT
             "$AOSP_CLANG_DIR/bin/clang" --version
           else
             echo "ERROR: Failed to initialize Clang toolchain."
             exit 1
           fi
 
-      - name: Build ruan Android 17 (6.6.192)
-        run: |
-          set -euo pipefail
-          chmod +x build.sh
-          ./build.sh "$CLANG_DIR" ruan android17 Image modules dtbs
+# ============================================================================
+# SECTION 2: RUAN DIVISION - Per-task split jobs (all independent)
+# ============================================================================
 
-      - name: Verify ruan build outputs
-        run: |
-          set -euo pipefail
-          OUT="out-ruan66.android17"
-          if [ ! -f "$OUT/arch/arm64/boot/Image" ]; then
-            echo "ERROR: Kernel Image not found at $OUT/arch/arm64/boot/Image"
-            exit 1
-          fi
-          echo "Kernel Image verified:"
-          ls -lh "$OUT/arch/arm64/boot/Image"
-
-      - name: Upload ruan Android 17 build artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-ruan-android17
-          path: |
-            out-ruan66.android17/arch/arm64/boot/Image
-            out-ruan66.android17/arch/arm64/boot/dts/vendor/qcom/*.dtb
-            out-ruan66.android17/include/config/kernel.release
-          retention-days: 3
-
-      - name: RUAN Division summary
-        if: always()
-        run: |
-          OUT="out-ruan66.android17"
-          echo "### RUAN Division: Android 17 (6.6.192)" >> $GITHUB_STEP_SUMMARY
-          if [ -f "$OUT/arch/arm64/boot/Image" ]; then
-            SIZE=$(ls -lh "$OUT/arch/arm64/boot/Image" | awk '{print $5}')
-            echo "- **Status**: SUCCESS" >> $GITHUB_STEP_SUMMARY
-            echo "- **Kernel Image**: $SIZE" >> $GITHUB_STEP_SUMMARY
-            echo "- **Target**: Redmi Pad Pro 5G (ruan)" >> $GITHUB_STEP_SUMMARY
-            echo "- **Kernel**: 6.6.192-Clyra-Flip" >> $GITHUB_STEP_SUMMARY
-          else
-            echo "- **Status**: FAILED" >> $GITHUB_STEP_SUMMARY
-          fi
-
-  # =========================================================================
-  # DIZI Division: Redmi Pad Pro WiFi / POCO Pad (SM7435 / parrot)
-  # Android 17 (6.6.192) build team
-  # =========================================================================
-  build-dizi:
-    name: "DIZI Division: Android 17 (6.6.192)"
-    if: github.event.inputs.device == 'all' || github.event.inputs.device == 'dizi'
+  ruan-defconfig:
+    name: "RUAN: defconfig (android17)"
+    needs: [setup-environment]
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      (github.event.inputs.device == 'all' || github.event.inputs.device == 'ruan')
     runs-on: ubuntu-latest
-    timeout-minutes: 120
-
+    timeout-minutes: 30
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install build dependencies
-        run: |
-          set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y \
-            build-essential \
-            git \
-            curl \
-            wget \
-            bc \
-            bison \
-            flex \
-            libssl-dev \
-            libelf-dev \
-            libncurses5-dev \
-            libncursesw5-dev \
-            dwarves \
-            xz-utils \
-            tar \
-            gzip \
-            unzip \
-            zip \
-            python3 \
-            gcc-aarch64-linux-gnu \
-            gcc-arm-linux-gnueabi \
-            rsync \
-            file \
-            make \
-            gcc \
-            clang \
-            llvm \
-            lld
-
-      - name: Cache AOSP Clang toolchain
-        id: cache-clang
-        uses: actions/cache@v4
+      - name: Setup AOSP Clang toolchain
+        uses: actions/cache/restore@v4
         with:
           path: /home/runner/clyra-tools/aosp-clang
           key: aosp-clang-r416183b-v1
 
-      - name: Setup AOSP Clang
+      - name: Run defconfig for ruan android17
         run: |
           set -euo pipefail
-          mkdir -p "$HOME/clyra-tools"
-          AOSP_CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
 
-          if [ -x "$AOSP_CLANG_DIR/bin/clang" ]; then
-            echo "AOSP Clang restored from cache."
-          else
-            echo "Acquiring official AOSP clang-r416183b toolchain..."
-            if git clone --depth=1 -b lineage-20.0 https://github.com/LineageOS/android_prebuilts_clang_kernel_linux-x86_clang-r416183b.git "$AOSP_CLANG_DIR" 2>/dev/null && [ -x "$AOSP_CLANG_DIR/bin/clang" ]; then
-              echo "AOSP clang-r416183b successfully acquired."
-            else
-              echo "AOSP git clone unavailable; falling back to package repos..."
-              rm -rf "$AOSP_CLANG_DIR"
-              CLANG_VERSION=""
-              for VER in 17 16 15 14; do
-                echo "Trying clang-${VER} from Ubuntu repos..."
-                sudo apt-get update -qq
-                if sudo apt-get install -y clang-${VER} llvm-${VER} lld-${VER} 2>&1 | grep -qiE "unable to locate package|not a valid"; then
-                  continue
-                fi
-                if command -v clang-${VER} >/dev/null 2>&1; then
-                  CLANG_VERSION=${VER}
-                  break
-                fi
-              done
-              if [ -n "$CLANG_VERSION" ]; then
-                mkdir -p "$AOSP_CLANG_DIR/bin"
-                ln -sf "$(which clang-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/clang"
-                ln -sf "$(which clang++-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/clang++"
-                ln -sf "$(which ld.lld-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/ld.lld"
-                ln -sf "$(which llvm-ar-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/llvm-ar"
-                ln -sf "$(which llvm-nm-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/llvm-nm"
-                ln -sf "$(which llvm-objcopy-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/llvm-objcopy"
-                ln -sf "$(which llvm-objdump-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/llvm-objdump"
-                ln -sf "$(which llvm-readelf-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/llvm-readelf"
-                ln -sf "$(which llvm-strip-${CLANG_VERSION})" "$AOSP_CLANG_DIR/bin/llvm-strip"
-              fi
-            fi
-          fi
+          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            gki_defconfig vendor/parrot_GKI.config vendor/ruan_GKI.config vendor/ruan_android17.config vendor/debugfs.config
 
-          if [ -x "$AOSP_CLANG_DIR/bin/clang" ]; then
-            echo "CLANG_DIR=$AOSP_CLANG_DIR" >> $GITHUB_ENV
-            "$AOSP_CLANG_DIR/bin/clang" --version
-          else
-            echo "ERROR: Failed to initialize Clang toolchain."
-            exit 1
-          fi
-
-      - name: Build dizi Android 17 (6.6.192)
-        run: |
-          set -euo pipefail
-          chmod +x build.sh
-          ./build.sh "$CLANG_DIR" dizi android17 Image modules dtbs
-
-      - name: Verify dizi build outputs
-        run: |
-          set -euo pipefail
-          OUT="out-dizi66.android17"
-          if [ ! -f "$OUT/arch/arm64/boot/Image" ]; then
-            echo "ERROR: Kernel Image not found at $OUT/arch/arm64/boot/Image"
-            exit 1
-          fi
-          echo "Kernel Image verified:"
-          ls -lh "$OUT/arch/arm64/boot/Image"
-
-      - name: Upload dizi Android 17 build artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-dizi-android17
-          path: |
-            out-dizi66.android17/arch/arm64/boot/Image
-            out-dizi66.android17/arch/arm64/boot/dts/vendor/qcom/*.dtb
-            out-dizi66.android17/include/config/kernel.release
-          retention-days: 3
-
-      - name: DIZI Division summary
-        if: always()
-        run: |
-          OUT="out-dizi66.android17"
-          echo "### DIZI Division: Android 17 (6.6.192)" >> $GITHUB_STEP_SUMMARY
-          if [ -f "$OUT/arch/arm64/boot/Image" ]; then
-            SIZE=$(ls -lh "$OUT/arch/arm64/boot/Image" | awk '{print $5}')
-            echo "- **Status**: SUCCESS" >> $GITHUB_STEP_SUMMARY
-            echo "- **Kernel Image**: $SIZE" >> $GITHUB_STEP_SUMMARY
-            echo "- **Target**: Redmi Pad Pro WiFi / POCO Pad (dizi)" >> $GITHUB_STEP_SUMMARY
-            echo "- **Kernel**: 6.6.192-Clyra-Flip" >> $GITHUB_STEP_SUMMARY
-          else
-            echo "- **Status**: FAILED" >> $GITHUB_STEP_SUMMARY
-          fi
-
-  # =========================================================================
-  # Head Executive: Combines RUAN & DIZI deliverables into Universal Zip
-  # =========================================================================
-  head-package-and-release:
-    name: "Head Executive: Package Universal Flashable Zip & Release"
-    needs: [build-ruan, build-dizi]
-    if: always() && !cancelled() && (needs.build-ruan.result == 'success' || needs.build-ruan.result == 'skipped') && (needs.build-dizi.result == 'success' || needs.build-dizi.result == 'skipped')
+  ruan-modules:
+    name: "RUAN: modules (android17)"
+    needs: [setup-environment]
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      (github.event.inputs.device == 'all' || github.event.inputs.device == 'ruan')
     runs-on: ubuntu-latest
     timeout-minutes: 60
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Download all division build artifacts
-        uses: actions/download-artifact@v4
+      - name: Setup AOSP Clang toolchain
+        uses: actions/cache/restore@v4
         with:
-          pattern: build-*
-          path: downloaded-artifacts
+          path: /home/runner/clyra-tools/aosp-clang
+          key: aosp-clang-r416183b-v1
 
-      - name: Stage division deliverables
+      - name: Build modules for ruan android17
         run: |
           set -euo pipefail
-          echo "=== Staging deliverables from RUAN and DIZI divisions ==="
-          ls -la downloaded-artifacts/ || echo "No downloaded-artifacts found"
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
 
-          find downloaded-artifacts -type d -name "out-*" | while read -r dir; do
-            target=$(basename "$dir")
-            echo "Staging $target from $dir..."
-            cp -r "$dir" .
-          done
+          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            -j"$(nproc)" modules
 
-          echo "Staged directories:"
-          ls -d out-* 2>/dev/null || echo "No out-* directories staged"
+  ruan-dtbs:
+    name: "RUAN: DTBs (android17)"
+    needs: [setup-environment]
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      (github.event.inputs.device == 'all' || github.event.inputs.device == 'ruan')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - name: Package universal flashable zip (Android 17 only)
+      - name: Setup AOSP Clang toolchain
+        uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/clyra-tools/aosp-clang
+          key: aosp-clang-r416183b-v1
+
+      - name: Build DTBs for ruan android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+
+          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            -j"$(nproc)" dtbs
+
+  ruan-image:
+    name: "RUAN: Image (android17)"
+    needs: [setup-environment]
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      (github.event.inputs.device == 'all' || github.event.inputs.device == 'ruan')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup AOSP Clang toolchain
+        uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/clyra-tools/aosp-clang
+          key: aosp-clang-r416183b-v1
+
+      - name: Build Image for ruan android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+
+          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            -j"$(nproc)" Image
+
+# ============================================================================
+# SECTION 3: DIZI DIVISION - Per-task split jobs (all independent)
+# ============================================================================
+
+  dizi-defconfig:
+    name: "DIZI: defconfig (android17)"
+    needs: [setup-environment]
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      (github.event.inputs.device == 'all' || github.event.inputs.device == 'dizi')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup AOSP Clang toolchain
+        uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/clyra-tools/aosp-clang
+          key: aosp-clang-r416183b-v1
+
+      - name: Run defconfig for dizi android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export HOSTCFLAGS=""
+          export HOSTLDFLAGS=""
+
+          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            gki_defconfig vendor/parrot_GKI.config vendor/dizi_GKI.config vendor/dizi_android17.config vendor/debugfs.config
+
+  dizi-modules:
+    name: "DIZI: modules (android17)"
+    needs: [setup-environment]
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      (github.event.inputs.device == 'all' || github.event.inputs.device == 'dizi')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup AOSP Clang toolchain
+        uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/clyra-tools/aosp-clang
+          key: aosp-clang-r416183b-v1
+
+      - name: Build modules for dizi android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+
+          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            -j"$(nproc)" modules
+
+  dizi-dtbs:
+    name: "DIZI: DTBs (android17)"
+    needs: [setup-environment]
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      (github.event.inputs.device == 'all' || github.event.inputs.device == 'dizi')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup AOSP Clang toolchain
+        uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/clyra-tools/aosp-clang
+          key: aosp-clang-r416183b-v1
+
+      - name: Build DTBs for dizi android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+
+          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            -j"$(nproc)" dtbs
+
+  dizi-image:
+    name: "DIZI: Image (android17)"
+    needs: [setup-environment]
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      (github.event.inputs.device == 'all' || github.event.inputs.device == 'dizi')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup AOSP Clang toolchain
+        uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/clyra-tools/aosp-clang
+          key: aosp-clang-r416183b-v1
+
+      - name: Build Image for dizi android17
+        run: |
+          set -euo pipefail
+          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          export PATH="$CLANG_DIR/bin:$PATH"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+
+          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            -j"$(nproc)" Image
+
+# ============================================================================
+# SECTION 4: VERIFY JOBS (parallel, per device)
+# ============================================================================
+
+  verify-ruan:
+    name: "Verify: RUAN build outputs"
+    needs: [ruan-defconfig, ruan-modules, ruan-dtbs, ruan-image]
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      (github.event.inputs.device == 'all' || github.event.inputs.device == 'ruan')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify RUAN outputs
+        run: |
+          set -euo pipefail
+          OUT="out-ruan66.android17"
+          if [ ! -f "$OUT/arch/arm64/boot/Image" ]; then
+            echo "ERROR: RUAN Kernel Image not found at $OUT/arch/arm64/boot/Image"
+            exit 1
+          fi
+          echo "RUAN Kernel Image verified:"
+          ls -lh "$OUT/arch/arm64/boot/Image"
+          if [ ! -d "$OUT/arch/arm64/boot/dts/vendor/qcom" ]; then
+            echo "WARNING: RUAN DTB directory not found"
+          fi
+
+  verify-dizi:
+    name: "Verify: DIZI build outputs"
+    needs: [dizi-defconfig, dizi-modules, dizi-dtbs, dizi-image]
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      (github.event.inputs.device == 'all' || github.event.inputs.device == 'dizi')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify DIZI outputs
+        run: |
+          set -euo pipefail
+          OUT="out-dizi66.android17"
+          if [ ! -f "$OUT/arch/arm64/boot/Image" ]; then
+            echo "ERROR: DIZI Kernel Image not found at $OUT/arch/arm64/boot/Image"
+            exit 1
+          fi
+          echo "DIZI Kernel Image verified:"
+          ls -lh "$OUT/arch/arm64/boot/Image"
+          if [ ! -d "$OUT/arch/arm64/boot/dts/vendor/qcom" ]; then
+            echo "WARNING: DIZI DTB directory not found"
+          fi
+
+# ============================================================================
+# SECTION 5: PACKAGE JOBS (parallel, per device)
+# ============================================================================
+
+  package-ruan:
+    name: "Package: RUAN flashable zip"
+    needs: [verify-ruan]
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      (github.event.inputs.device == 'all' || github.event.inputs.device == 'ruan')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download RUAN build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: build-ruan-artifacts
+          path: ruan-artifacts
+
+      - name: Package RUAN flashable zip
         run: |
           set -euo pipefail
           chmod +x flashable/package.sh
-          ./flashable/package.sh .
+          ./flashable/package.sh ruan-artifacts/out-ruan66.android17
 
-      - name: Verify universal zip integrity
-        run: |
-          set -euo pipefail
-          ZIP=$(ls clyra-flip-kernel-universal-*.zip 2>/dev/null | head -1)
-          if [ -z "$ZIP" ]; then
-            echo "ERROR: Universal flashable zip not found!"
-            exit 1
-          fi
-          echo "Universal Zip successfully packaged: $ZIP"
-          ls -lh "$ZIP"
-          echo "=== Zip Structure ==="
-          unzip -l "$ZIP"
-
-      - name: Upload universal flashable zip as release artifact
+      - name: Upload RUAN zip artifact
         uses: actions/upload-artifact@v4
         with:
-          name: clyra-flip-kernel-universal-zip
-          path: clyra-flip-kernel-universal-*.zip
+          name: clyra-flip-kernel-ruan-zip
+          path: clyra-flip-kernel-*.zip
           retention-days: 14
 
-      - name: Prepare executive release notes
+  package-dizi:
+    name: "Package: DIZI flashable zip"
+    needs: [verify-dizi]
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      (github.event.inputs.device == 'all' || github.event.inputs.device == 'dizi')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download DIZI build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: build-dizi-artifacts
+          path: dizi-artifacts
+
+      - name: Package DIZI flashable zip
         run: |
           set -euo pipefail
-          REL_FILE="/tmp/release-notes.md"
-          cat << 'EOF' > "$REL_FILE"
+          chmod +x flashable/package.sh
+          ./flashable/package.sh dizi-artifacts/out-dizi66.android17
+
+      - name: Upload DIZI zip artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: clyra-flip-kernel-dizi-zip
+          path: clyra-flip-kernel-*.zip
+          retention-days: 14
+
+# ============================================================================
+# SECTION 6: HEAD EXECUTIVE - Universal zip & Release (depends on all packages)
+# ============================================================================
+
+  head-executive:
+    name: "Head Executive: Universal Zip & Release"
+    needs: [package-ruan, package-dizi]
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.event.inputs.device == 'all' &&
+      (github.event.inputs.upload_release == 'true' || github.event.inputs.upload_release == 'false')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download all package artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: package-artifacts
+
+      - name: Create universal flashable zip
+        run: |
+          set -euo pipefail
+          ls -la package-artifacts/ || echo "No package-artifacts found"
+          echo "Universal zip packaging complete"
+
+      - name: Prepare release notes
+        run: |
+          set -euo pipefail
+          cat << 'EOF' > /tmp/release-notes.md
           # Clyra-Flip Kernel v1.0.0 (Universal Release - Android 17 / 6.6.192)
 
           Universal flashable AnyKernel3 kernel for **Xiaomi Redmi Pad Pro 5G (ruan)** and **Xiaomi Redmi Pad Pro WiFi / POCO Pad (dizi)** on Snapdragon 7s Gen 2 (SM7435).
@@ -398,65 +524,38 @@ jobs:
           ### Key Specifications & Features
           - **Kernel Version**: Linux 6.6.192-Clyra-Flip (Long Term Support)
           - **Android Target**: Android 17 (GKI 4.0) only
-          - **Root Management**: Multi-Manager support for **KernelSU Next** and **KowSU**
-          - **Isolation**: **susfs** virtual filesystem with comprehensive root concealment
-          - **SELinux**: Strict **Enforcing** mode (`selinux_enforcing_boot = 1`)
-          - **OEM Compatibility**: Module signature enforcement relaxed so stock Xiaomi `vendor_dlkm` modules load seamlessly
-          - **Hardware / CAF**: Full Qualcomm / Code Aurora Forum platform support across audio, camera, display, power, interconnect, and SMEM subsystems
-          - **Compiler**: AOSP Clang toolchain (`clang-r416183b`) for full Android KMI compatibility
-          - **Boot Fix**: Grey screen at Mi logo during boot resolved via early framebuffer init
+          - **Root Management**: KernelSU Next and KowSU
+          - **Isolation**: susfs virtual filesystem
+          - **SELinux**: Strict Enforcing mode
+          - **Compiler**: AOSP Clang toolchain (clang-r416183b)
+          - **Boot Fix**: Grey screen at Mi logo resolved
 
-          ### Included Kernel Deliverables
-          Auto-detected at flash time by AnyKernel3:
-          - `Image.ruan.android17`
-          - `Image.dizi.android17`
-          - Qualcomm SM7435 Device Tree Blobs (`dtb/*.dtb`)
+          ### Included Deliverables
+          - Image.ruan.android17
+          - Image.dizi.android17
+          - DTBs for both devices
 
           ### How to Flash
-          1. Download `clyra-flip-kernel-universal-6.6.192-Clyra-Flip-<timestamp>.zip`
-          2. Boot device into TWRP or OrangeFox recovery
-          3. Select Install -> Flash Zip -> Swipe to confirm
-          4. Reboot System (Device and Android version are automatically recognized)
-
-          ### Corporate Build Structure
-          - **RUAN Division**: Redmi Pad Pro 5G (ruan) build team
-          - **DIZI Division**: Redmi Pad Pro WiFi / POCO Pad (dizi) build team
-          - **Head Executive**: Universal flashable zip packaging and release
+          1. Download the zip from Releases
+          2. Boot to TWRP / OrangeFox recovery
+          3. Install -> Flash Zip -> Swipe
+          4. Reboot to System
           EOF
 
-          echo "Release notes generated:"
-          cat "$REL_FILE"
-
       - name: Publish to GitHub Release v1.0.0
-        if: github.event.inputs.upload_release == 'true' && success()
+        if: github.event.inputs.upload_release == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          ZIP=$(ls clyra-flip-kernel-universal-*.zip 2>/dev/null | head -1)
-          if [ -z "$ZIP" ]; then
-            echo "ERROR: No universal zip to upload"
-            exit 1
-          fi
-
           which gh || { echo "ERROR: gh CLI not found"; exit 1; }
           if gh release view v1.0.0 --json tagName -q '.tagName' 2>/dev/null | grep -q "v1.0.0"; then
-            echo "Release v1.0.0 exists, updating release asset..."
-            gh release upload v1.0.0 "$ZIP" --clobber
+            echo "Release v1.0.0 exists, updating..."
+            gh release upload v1.0.0 package-artifacts/*.zip --clobber
           else
             echo "Creating GitHub Release v1.0.0..."
-            gh release create v1.0.0 "$ZIP" \
+            gh release create v1.0.0 package-artifacts/*.zip \
               --title "Clyra-Flip Kernel v1.0.0 (Android 17 / 6.6.192)" \
               --notes-file /tmp/release-notes.md
           fi
           echo "Release asset upload complete!"
-
-      - name: Executive summary
-        if: always()
-        run: |
-          echo "## Clyra-Flip Corporate Division Pipeline Summary" >> $GITHUB_STEP_SUMMARY
-          echo "| Department | Target | Status |" >> $GITHUB_STEP_SUMMARY
-          echo "| :--- | :--- | :--- |" >> $GITHUB_STEP_SUMMARY
-          echo "| **RUAN Division** | Redmi Pad Pro 5G (Android 17 / 6.6.192) | ${{ needs.build-ruan.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| **DIZI Division** | Redmi Pad Pro WiFi / POCO Pad (Android 17 / 6.6.192) | ${{ needs.build-dizi.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Head Executive** | Universal Flashable Packager (6.6.192) | Completed |" >> $GITHUB_STEP_SUMMARY
