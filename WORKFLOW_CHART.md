@@ -63,7 +63,7 @@ graph TD
     class dizi_pkg package
 
     %% Section 6: Head Executive
-    head["head-executive<br/>Universal Zip + Release v1.0.0<br/>(1 run)"]
+    head["head-executive<br/>Universal Zip + Release v1.0.1<br/>(1 run)"]
     class head release
 
     %% Connections: Setup -> Defconfigs
@@ -124,7 +124,7 @@ graph TD
 | `verify-dizi` | — | 1 | Verify DIZI outputs |
 | `package-ruan` | — | 1 | Create RUAN flashable zip |
 | `package-dizi` | — | 1 | Create DIZI flashable zip |
-| `head-executive` | — | 1 | Universal zip & publish Release v1.0.0 |
+| `head-executive` | — | 1 | Universal zip & publish Release v1.0.1 |
 | **Total** | | **150** | |
 
 ## Key Features
