@@ -204,7 +204,7 @@ jobs:
       - name: Upload RUAN .config artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ruan-config-${{ run.attempt }}
+          name: ruan-config-${{ github.run_id }}
           path: out-ruan66.android17/.config
           retention-days: 14
 
@@ -275,7 +275,7 @@ jobs:
       - name: Download RUAN .config artifact
         uses: actions/download-artifact@v4
         with:
-          name: ruan-config-${{ run.attempt }}
+          name: ruan-config-${{ github.run_id }}
           path: ruan-config-download
 
       - name: Build Image for ruan android17
@@ -308,7 +308,7 @@ jobs:
       - name: Upload RUAN Image artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ruan-image-${{ run.attempt }}
+          name: ruan-image-${{ github.run_id }}
           path: ruan-image-out/
           retention-days: 14
 
@@ -379,7 +379,7 @@ jobs:
       - name: Download RUAN .config artifact
         uses: actions/download-artifact@v4
         with:
-          name: ruan-config-${{ run.attempt }}
+          name: ruan-config-${{ github.run_id }}
           path: ruan-config-download
 
       - name: Build modules for ruan android17
@@ -410,7 +410,7 @@ jobs:
       - name: Upload RUAN modules artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ruan-modules-${{ run.attempt }}
+          name: ruan-modules-${{ github.run_id }}
           path: ruan-modules-out/
           retention-days: 14
 
@@ -481,7 +481,7 @@ jobs:
       - name: Download RUAN .config artifact
         uses: actions/download-artifact@v4
         with:
-          name: ruan-config-${{ run.attempt }}
+          name: ruan-config-${{ github.run_id }}
           path: ruan-config-download
 
       - name: Build DTBs for ruan android17
@@ -511,7 +511,7 @@ jobs:
       - name: Upload RUAN DTBs artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ruan-dtbs-${{ run.attempt }}
+          name: ruan-dtbs-${{ github.run_id }}
           path: ruan-dtbs-out/
           retention-days: 14
 
@@ -600,7 +600,7 @@ jobs:
       - name: Upload DIZI .config artifact
         uses: actions/upload-artifact@v4
         with:
-          name: dizi-config-${{ run.attempt }}
+          name: dizi-config-${{ github.run_id }}
           path: out-dizi66.android17/.config
           retention-days: 14
 
@@ -671,7 +671,7 @@ jobs:
       - name: Download DIZI .config artifact
         uses: actions/download-artifact@v4
         with:
-          name: dizi-config-${{ run.attempt }}
+          name: dizi-config-${{ github.run_id }}
           path: dizi-config-download
 
       - name: Build Image for dizi android17
@@ -704,7 +704,7 @@ jobs:
       - name: Upload DIZI Image artifact
         uses: actions/upload-artifact@v4
         with:
-          name: dizi-image-${{ run.attempt }}
+          name: dizi-image-${{ github.run_id }}
           path: dizi-image-out/
           retention-days: 14
 
@@ -775,7 +775,7 @@ jobs:
       - name: Download DIZI .config artifact
         uses: actions/download-artifact@v4
         with:
-          name: dizi-config-${{ run.attempt }}
+          name: dizi-config-${{ github.run_id }}
           path: dizi-config-download
 
       - name: Build modules for dizi android17
@@ -806,7 +806,7 @@ jobs:
       - name: Upload DIZI modules artifact
         uses: actions/upload-artifact@v4
         with:
-          name: dizi-modules-${{ run.attempt }}
+          name: dizi-modules-${{ github.run_id }}
           path: dizi-modules-out/
           retention-days: 14
 
@@ -877,7 +877,7 @@ jobs:
       - name: Download DIZI .config artifact
         uses: actions/download-artifact@v4
         with:
-          name: dizi-config-${{ run.attempt }}
+          name: dizi-config-${{ github.run_id }}
           path: dizi-config-download
 
       - name: Build DTBs for dizi android17
@@ -907,7 +907,7 @@ jobs:
       - name: Upload DIZI DTBs artifact
         uses: actions/upload-artifact@v4
         with:
-          name: dizi-dtbs-${{ run.attempt }}
+          name: dizi-dtbs-${{ github.run_id }}
           path: dizi-dtbs-out/
           retention-days: 14
 
@@ -1040,7 +1040,7 @@ jobs:
       - name: Upload RUAN zip artifact
         uses: actions/upload-artifact@v4
         with:
-          name: clyra-flip-kernel-ruan-zip-${{ run.attempt }}
+          name: clyra-flip-kernel-ruan-zip-${{ github.run_id }}
           path: clyra-flip-kernel-*.zip
           retention-days: 14
 
@@ -1094,7 +1094,7 @@ jobs:
       - name: Upload DIZI zip artifact
         uses: actions/upload-artifact@v4
         with:
-          name: clyra-flip-kernel-dizi-zip-${{ run.attempt }}
+          name: clyra-flip-kernel-dizi-zip-${{ github.run_id }}
           path: clyra-flip-kernel-*.zip
           retention-days: 14
 
