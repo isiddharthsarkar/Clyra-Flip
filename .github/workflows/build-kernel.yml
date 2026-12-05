@@ -398,6 +398,20 @@ jobs:
           path: build-ruan-${{ matrix.subdir }}.log
           retention-days: 14
 
+      - name: Collect ruan ${{ matrix.subdir }} objects
+        run: |
+          mkdir -p ruan-objs-${{ matrix.subdir }}
+          find out-ruan66.android17/${{ matrix.subdir }} -name "*.o" -print0 2>/dev/null | xargs -0 -I{} cp --parents {} ruan-objs-${{ matrix.subdir }}/ 2>/dev/null || true
+          echo "Objects collected:"
+          find ruan-objs-${{ matrix.subdir }} -name "*.o" 2>/dev/null | wc -l
+
+      - name: Upload ruan ${{ matrix.subdir }} objects
+        uses: actions/upload-artifact@v4
+        with:
+          name: ruan-objs-${{ matrix.subdir }}-${{ github.run_id }}
+          path: ruan-objs-${{ matrix.subdir }}/
+          retention-days: 14
+
   ruan-image-link:
     name: "RUAN: Image Link (android17)"
     needs:
@@ -476,13 +490,23 @@ jobs:
         with:
           path: /tmp/ruan-objs-download
 
-      - name: Place objects into build directory
+      - name: Place all ruan objects into build directory
         run: |
-          for sub in kernel-bpf kernel-cgroup kernel-debug kernel-entry kernel-events kernel-irq kernel-locking kernel-module kernel-power kernel-printk kernel-rcu kernel-sched kernel-time kernel-trace mm-kasan mm-kfence mm-kmsan net-core net-ipv4 net-ipv6 net-netfilter net-wireless net-sched net-bridge net-unix net-can net-bluetooth fs-9p fs-btrfs fs-cachefiles fs-ceph fs-configfs fs-cramfs fs-debugfs fs-devpts fs-dlm fs-ecryptfs crypto-asymmetric_keys crypto-async_tx drivers-base-firmware_loader drivers-base-power drivers-base-regmap drivers-base-test drivers-net-appletalk drivers-net-bonding drivers-net-can drivers-net-dsa drivers-net-ethernet drivers-net-fddi drivers-net-hamradio drivers-net-hyperv drivers-char-agp drivers-char-hw_random drivers-char-ipmi drivers-char-mwave drivers-char-tpm drivers-char-xilinx_hwicap drivers-char-xillybus arch-arm64-boot arch-arm64-configs arch-arm64-crypto arch-arm64-geniezone arch-arm64-gunyah arch-arm64-hyperv; do
-            case $sub in
-              kernel-bpf) cp -r /tmp/ruan-objs-download/ruan-build-kernel-bpf-log-${{ github.run_id }}/* out-ruan66.android17/kernel/bpf/ 2>/dev/null || true ;;
-            esac
+          set -euo pipefail
+          # Download-artifact@v4 creates subdirectories per artifact name
+          find /tmp/ruan-objs-download -name "*.o" -print0 | while IFS= read -r -d '' obj; do
+            # Strip the /tmp/ruan-objs-download/ prefix and artifact subdir prefix
+            rel="${obj#/tmp/ruan-objs-download/}"
+            # rel is like "ruan-objs-kernel-bpf-${run_id}/kernel/bpf/some_file.o"
+            # We need to strip the artifact name prefix (everything up to first / after run_id)
+            # Find the part after the second-to-last run_id segment
+            artifact_prefix=$(echo "$rel" | cut -d/ -f1)
+            true_rel="${rel#$artifact_prefix/}"
+            mkdir -p "out-ruan66.android17/$(dirname "$true_rel")"
+            cp -f "$obj" "out-ruan66.android17/$true_rel"
           done
+          echo "Total objects in build directory:"
+          find out-ruan66.android17 -name "*.o" | wc -l
 
       - name: Run olddefconfig for ruan android17
         run: |
@@ -1060,6 +1084,20 @@ jobs:
           path: build-dizi-${{ matrix.subdir }}.log
           retention-days: 14
 
+      - name: Collect dizi ${{ matrix.subdir }} objects
+        run: |
+          mkdir -p dizi-objs-${{ matrix.subdir }}
+          find out-dizi66.android17/${{ matrix.subdir }} -name "*.o" -print0 2>/dev/null | xargs -0 -I{} cp --parents {} dizi-objs-${{ matrix.subdir }}/ 2>/dev/null || true
+          echo "Objects collected:"
+          find dizi-objs-${{ matrix.subdir }} -name "*.o" 2>/dev/null | wc -l
+
+      - name: Upload dizi ${{ matrix.subdir }} objects
+        uses: actions/upload-artifact@v4
+        with:
+          name: dizi-objs-${{ matrix.subdir }}-${{ github.run_id }}
+          path: dizi-objs-${{ matrix.subdir }}/
+          retention-days: 14
+
   dizi-image-link:
     name: "DIZI: Image Link (android17)"
     needs:
@@ -1138,13 +1176,19 @@ jobs:
         with:
           path: /tmp/dizi-objs-download
 
-      - name: Place objects into build directory
+      - name: Place all dizi objects into build directory
         run: |
-          for sub in kernel-bpf kernel-cgroup kernel-debug kernel-entry kernel-events kernel-irq kernel-locking kernel-module kernel-power kernel-printk kernel-rcu kernel-sched kernel-time kernel-trace mm-kasan mm-kfence mm-kmsan net-core net-ipv4 net-ipv6 net-netfilter net-wireless net-sched net-bridge net-unix net-can net-bluetooth fs-9p fs-btrfs fs-cachefiles fs-ceph fs-configfs fs-cramfs fs-debugfs fs-devpts fs-dlm fs-ecryptfs crypto-asymmetric_keys crypto-async_tx drivers-base-firmware_loader drivers-base-power drivers-base-regmap drivers-base-test drivers-net-appletalk drivers-net-bonding drivers-net-can drivers-net-dsa drivers-net-ethernet drivers-net-fddi drivers-net-hamradio drivers-net-hyperv drivers-char-agp drivers-char-hw_random drivers-char-ipmi drivers-char-mwave drivers-char-tpm drivers-char-xilinx_hwicap drivers-char-xillybus arch-arm64-boot arch-arm64-configs arch-arm64-crypto arch-arm64-geniezone arch-arm64-gunyah arch-arm64-hyperv; do
-            case $sub in
-              kernel-bpf) cp -r /tmp/dizi-objs-download/dizi-build-kernel-bpf-log-${{ github.run_id }}/* out-dizi66.android17/kernel/bpf/ 2>/dev/null || true ;;
-            esac
+          set -euo pipefail
+          # Download-artifact@v4 creates subdirectories per artifact name
+          find /tmp/dizi-objs-download -name "*.o" -print0 | while IFS= read -r -d '' obj; do
+            rel="${obj#/tmp/dizi-objs-download/}"
+            artifact_prefix=$(echo "$rel" | cut -d/ -f1)
+            true_rel="${rel#$artifact_prefix/}"
+            mkdir -p "out-dizi66.android17/$(dirname "$true_rel")"
+            cp -f "$obj" "out-dizi66.android17/$true_rel"
           done
+          echo "Total objects in build directory:"
+          find out-dizi66.android17 -name "*.o" | wc -l
 
       - name: Run olddefconfig for dizi android17
         run: |
