@@ -19,7 +19,7 @@ on:
           - 'ruan'
           - 'dizi'
       upload_release:
-        description: 'Publish zip to GitHub Release v1.0.0'
+        description: 'Publish zip to GitHub Release v1.0.1'
         required: false
         default: 'true'
         type: choice
@@ -1693,7 +1693,7 @@ jobs:
         run: |
           set -euo pipefail
           cat << 'EOF' > /tmp/release-notes.md
-          # Clyra-Flip Kernel v1.0.0 (Universal Release - Android 17 / 6.6.192)
+          # Clyra-Flip Kernel v1.0.1 (Universal Release - Android 17 / 6.6.192)
 
           Universal flashable AnyKernel3 kernel for **Xiaomi Redmi Pad Pro 5G (ruan)** and **Xiaomi Redmi Pad Pro WiFi / POCO Pad (dizi)** on Snapdragon 7s Gen 2 (SM7435).
 
@@ -1718,7 +1718,7 @@ jobs:
           4. Reboot to System
           EOF
 
-      - name: Publish to GitHub Release v1.0.0
+      - name: Publish to GitHub Release v1.0.1
         if: github.event.inputs.upload_release == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -1731,13 +1731,13 @@ jobs:
             exit 1
           fi
           echo "Found zips: $ZIP_FILES"
-          if gh release view v1.0.0 --json tagName -q '.tagName' 2>/dev/null | grep -q "v1.0.0"; then
-            echo "Release v1.0.0 exists, updating..."
-            echo "$ZIP_FILES" | xargs gh release upload v1.0.0 --clobber
+          if gh release view v1.0.1 --json tagName -q '.tagName' 2>/dev/null | grep -q "v1.0.1"; then
+            echo "Release v1.0.1 exists, updating..."
+            echo "$ZIP_FILES" | xargs gh release upload v1.0.1 --clobber
           else
-            echo "Creating GitHub Release v1.0.0..."
-            echo "$ZIP_FILES" | xargs gh release create v1.0.0 \
-              --title "Clyra-Flip Kernel v1.0.0 (Android 17 / 6.6.192)" \
+            echo "Creating GitHub Release v1.0.1..."
+            echo "$ZIP_FILES" | xargs gh release create v1.0.1 \
+              --title "Clyra-Flip Kernel v1.0.1 (Android 17 / 6.6.192)" \
               --notes-file /tmp/release-notes.md
           fi
           echo "Release asset upload complete!"

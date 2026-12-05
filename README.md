@@ -43,14 +43,14 @@ Clyra-Flip supports **only** these two device codename variants. No other Xiaomi
 
 ---
 
-## Latest Build (v1.0.0)
+## Latest Build (v1.0.1)
 
 | Build | File | Device | Android | Kernel |
 | :--- | :--- | :--- | :--- | :--- |
 | **RUAN** | `clyra-flip-kernel-ruan-android17-6.6.192-Clyra-Flip.zip` | Redmi Pad Pro 5G / POCO Pad 5G (`ruan`) | Android 17 | 6.6.192-Clyra-Flip |
 | **DIZI** | `clyra-flip-kernel-dizi-android17-6.6.192-Clyra-Flip.zip` | Redmi Pad Pro WiFi / POCO Pad WiFi (`dizi`) | Android 17 | 6.6.192-Clyra-Flip |
 
-Download the latest release from [GitHub Releases](https://github.com/isiddharthsarkar/Clyra-Flip/releases/tag/v1.0.0).
+Download the latest release from [GitHub Releases](https://github.com/isiddharthsarkar/Clyra-Flip/releases/tag/v1.0.1).
 
 Each release contains device-specific flashable zips built from the same Clyra-Flip source tree, versioned with the kernel release and build timestamp.
 
@@ -62,7 +62,7 @@ Clyra-Flip uses AnyKernel3 to patch the kernel image directly into your active b
 
 ### Steps
 
-1. Download the Clyra-Flip zip for your device from [Releases](https://github.com/isiddharthsarkar/Clyra-Flip/releases/tag/v1.0.0).
+1. Download the Clyra-Flip zip for your device from [Releases](https://github.com/isiddharthsarkar/Clyra-Flip/releases/tag/v1.0.1).
 2. Boot your tablet into custom recovery (**TWRP** or **OrangeFox**).
 3. Select **Install** -> Choose the `.zip` file -> **Swipe to Flash**.
 4. Reboot to System.
@@ -157,7 +157,7 @@ Each division builds in parallel. The Head Executive collects all deliverables, 
 
 ---
 
-## Bug Fixes (v1.0.0)
+## Bug Fixes (v1.0.1)
 
 | Area | Bug | Fix |
 | :--- | :--- | :--- |
@@ -172,6 +172,12 @@ Each division builds in parallel. The Head Executive collects all deliverables, 
 | **KSU Makefile** | Redundant object definitions | Cleaned up |
 | **package.sh silent failure** | Missing build dirs caused silent incomplete zips | Hard error on missing builds |
 | **package.sh DTB dedup** | DTBs overwritten across versions | Version-specific DTB filenames |
+| **machine_dlkm symbol mismatch** | `cdev_tevent_alloc` version disagreement | Added `CONFIG_MODVERSIONS=y` |
+| **cdsp-loader rproc not found** | `cdsp_loader_probe: rproc not found` | Added `CONFIG_REMOTEPROC_CDEV=y`, `CONFIG_MSM_CDSP_LOADER=y` |
+| **Bootloop over bootlogo** | Device stuck on Mi logo screen | Added framebuffer console configs + early-init ramdisk service |
+| **Kernel misidentification** | caramel 5.10 flashed instead of Clyra-Flip | Version verification in anykernel.sh blocks wrong kernel |
+| **5.10 vendor module conflicts** | Incompatible ROM modules loaded on 6.6 kernel | Added `module.ignore_loads=1` cmdline |
+| **Slot detection failure** | `Unable to determine active slot` | Added `bootctl get-current-slot` fallback |
 
 ---
 
