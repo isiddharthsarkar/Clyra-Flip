@@ -1277,12 +1277,13 @@ jobs:
         run: |
           set -euo pipefail
           which gh || { echo "ERROR: gh CLI not found"; exit 1; }
+          shopt -s globstar
           if gh release view v1.0.0 --json tagName -q '.tagName' 2>/dev/null | grep -q "v1.0.0"; then
             echo "Release v1.0.0 exists, updating..."
-            gh release upload v1.0.0 package-artifacts/*.zip --clobber
+            gh release upload v1.0.0 package-artifacts/**/*.zip --clobber
           else
             echo "Creating GitHub Release v1.0.0..."
-            gh release create v1.0.0 package-artifacts/*.zip \
+            gh release create v1.0.0 package-artifacts/**/*.zip \
               --title "Clyra-Flip Kernel v1.0.0 (Android 17 / 6.6.192)" \
               --notes-file /tmp/release-notes.md
           fi
