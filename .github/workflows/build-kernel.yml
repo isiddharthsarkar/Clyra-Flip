@@ -120,7 +120,7 @@ jobs:
           key: aosp-clang-r416183b-v1
 
 # ==============================================================================
-# SECTION 2: RUAN DIVISION - Per-task split jobs
+# SECTION 2: RUAN DIVISION - Per-task split jobs (each self-contained)
 # ==============================================================================
 
   ruan-defconfig:
@@ -201,16 +201,9 @@ jobs:
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
             gki_defconfig vendor/parrot_GKI.config vendor/ruan_GKI.config vendor/ruan_android17.config vendor/debugfs.config
 
-      - name: Upload RUAN .config artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: ruan-config-${{ github.run_id }}
-          path: out-ruan66.android17/.config
-          retention-days: 14
-
   ruan-image:
     name: "RUAN: Image (android17)"
-    needs: [setup-environment, ruan-defconfig]
+    needs: [setup-environment]
     if: >-
       github.event_name == 'workflow_dispatch' &&
       (github.event.inputs.device == 'all' || github.event.inputs.device == 'ruan')
@@ -272,12 +265,6 @@ jobs:
             exit 1
           fi
 
-      - name: Download RUAN .config artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: ruan-config-${{ github.run_id }}
-          path: ruan-config-download
-
       - name: Build Image for ruan android17
         run: |
           set -euo pipefail
@@ -288,8 +275,9 @@ jobs:
           export HOSTCFLAGS=""
           export HOSTLDFLAGS=""
 
-          mkdir -p out-ruan66.android17
-          cp ruan-config-download/.config out-ruan66.android17/.config
+          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            gki_defconfig vendor/parrot_GKI.config vendor/ruan_GKI.config vendor/ruan_android17.config vendor/debugfs.config
 
           make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
@@ -314,7 +302,7 @@ jobs:
 
   ruan-modules:
     name: "RUAN: modules (android17)"
-    needs: [setup-environment, ruan-defconfig]
+    needs: [setup-environment]
     if: >-
       github.event_name == 'workflow_dispatch' &&
       (github.event.inputs.device == 'all' || github.event.inputs.device == 'ruan')
@@ -376,12 +364,6 @@ jobs:
             exit 1
           fi
 
-      - name: Download RUAN .config artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: ruan-config-${{ github.run_id }}
-          path: ruan-config-download
-
       - name: Build modules for ruan android17
         run: |
           set -euo pipefail
@@ -390,8 +372,9 @@ jobs:
           export CROSS_COMPILE=aarch64-linux-gnu-
           export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
 
-          mkdir -p out-ruan66.android17
-          cp ruan-config-download/.config out-ruan66.android17/.config
+          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            gki_defconfig vendor/parrot_GKI.config vendor/ruan_GKI.config vendor/ruan_android17.config vendor/debugfs.config
 
           make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
@@ -416,7 +399,7 @@ jobs:
 
   ruan-dtbs:
     name: "RUAN: DTBs (android17)"
-    needs: [setup-environment, ruan-defconfig]
+    needs: [setup-environment]
     if: >-
       github.event_name == 'workflow_dispatch' &&
       (github.event.inputs.device == 'all' || github.event.inputs.device == 'ruan')
@@ -478,12 +461,6 @@ jobs:
             exit 1
           fi
 
-      - name: Download RUAN .config artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: ruan-config-${{ github.run_id }}
-          path: ruan-config-download
-
       - name: Build DTBs for ruan android17
         run: |
           set -euo pipefail
@@ -492,8 +469,9 @@ jobs:
           export CROSS_COMPILE=aarch64-linux-gnu-
           export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
 
-          mkdir -p out-ruan66.android17
-          cp ruan-config-download/.config out-ruan66.android17/.config
+          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            gki_defconfig vendor/parrot_GKI.config vendor/ruan_GKI.config vendor/ruan_android17.config vendor/debugfs.config
 
           make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
@@ -516,7 +494,7 @@ jobs:
           retention-days: 14
 
 # ==============================================================================
-# SECTION 3: DIZI DIVISION - Per-task split jobs
+# SECTION 3: DIZI DIVISION - Per-task split jobs (each self-contained)
 # ==============================================================================
 
   dizi-defconfig:
@@ -597,16 +575,9 @@ jobs:
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
             gki_defconfig vendor/parrot_GKI.config vendor/dizi_GKI.config vendor/dizi_android17.config vendor/debugfs.config
 
-      - name: Upload DIZI .config artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: dizi-config-${{ github.run_id }}
-          path: out-dizi66.android17/.config
-          retention-days: 14
-
   dizi-image:
     name: "DIZI: Image (android17)"
-    needs: [setup-environment, dizi-defconfig]
+    needs: [setup-environment]
     if: >-
       github.event_name == 'workflow_dispatch' &&
       (github.event.inputs.device == 'all' || github.event.inputs.device == 'dizi')
@@ -668,12 +639,6 @@ jobs:
             exit 1
           fi
 
-      - name: Download DIZI .config artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: dizi-config-${{ github.run_id }}
-          path: dizi-config-download
-
       - name: Build Image for dizi android17
         run: |
           set -euo pipefail
@@ -684,8 +649,9 @@ jobs:
           export HOSTCFLAGS=""
           export HOSTLDFLAGS=""
 
-          mkdir -p out-dizi66.android17
-          cp dizi-config-download/.config out-dizi66.android17/.config
+          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            gki_defconfig vendor/parrot_GKI.config vendor/dizi_GKI.config vendor/dizi_android17.config vendor/debugfs.config
 
           make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
@@ -710,7 +676,7 @@ jobs:
 
   dizi-modules:
     name: "DIZI: modules (android17)"
-    needs: [setup-environment, dizi-defconfig]
+    needs: [setup-environment]
     if: >-
       github.event_name == 'workflow_dispatch' &&
       (github.event.inputs.device == 'all' || github.event.inputs.device == 'dizi')
@@ -772,12 +738,6 @@ jobs:
             exit 1
           fi
 
-      - name: Download DIZI .config artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: dizi-config-${{ github.run_id }}
-          path: dizi-config-download
-
       - name: Build modules for dizi android17
         run: |
           set -euo pipefail
@@ -786,8 +746,9 @@ jobs:
           export CROSS_COMPILE=aarch64-linux-gnu-
           export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
 
-          mkdir -p out-dizi66.android17
-          cp dizi-config-download/.config out-dizi66.android17/.config
+          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            gki_defconfig vendor/parrot_GKI.config vendor/dizi_GKI.config vendor/dizi_android17.config vendor/debugfs.config
 
           make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
@@ -812,7 +773,7 @@ jobs:
 
   dizi-dtbs:
     name: "DIZI: DTBs (android17)"
-    needs: [setup-environment, dizi-defconfig]
+    needs: [setup-environment]
     if: >-
       github.event_name == 'workflow_dispatch' &&
       (github.event.inputs.device == 'all' || github.event.inputs.device == 'dizi')
@@ -874,12 +835,6 @@ jobs:
             exit 1
           fi
 
-      - name: Download DIZI .config artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: dizi-config-${{ github.run_id }}
-          path: dizi-config-download
-
       - name: Build DTBs for dizi android17
         run: |
           set -euo pipefail
@@ -888,8 +843,9 @@ jobs:
           export CROSS_COMPILE=aarch64-linux-gnu-
           export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
 
-          mkdir -p out-dizi66.android17
-          cp dizi-config-download/.config out-dizi66.android17/.config
+          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            gki_defconfig vendor/parrot_GKI.config vendor/dizi_GKI.config vendor/dizi_android17.config vendor/debugfs.config
 
           make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
@@ -935,7 +891,6 @@ jobs:
       - name: Verify RUAN outputs
         run: |
           set -euo pipefail
-          # Find the Image in downloaded artifacts
           IMAGE=$(find ruan-artifacts -name "Image" -path "*/arch/arm64/boot/*" | head -1)
           if [ -z "$IMAGE" ]; then
             echo "ERROR: RUAN Kernel Image not found"
@@ -944,11 +899,9 @@ jobs:
           echo "RUAN Kernel Image verified:"
           ls -lh "$IMAGE"
 
-          # Check DTBs
           DTB_COUNT=$(find ruan-artifacts -name "*.dtb" | wc -l)
           echo "RUAN DTBs found: $DTB_COUNT"
 
-          # Check modules
           MOD_COUNT=$(find ruan-artifacts -name "*.ko" | wc -l)
           echo "RUAN modules found: $MOD_COUNT"
 
@@ -1014,18 +967,14 @@ jobs:
           mkdir -p pkg-root/out-ruan66.android17/arch/arm64/boot/dts/vendor/qcom
           mkdir -p pkg-root/out-ruan66.android17/include/config
 
-          # Consolidate Image
           IMAGE=$(find ruan-artifacts -name "Image" -path "*/arch/arm64/boot/*" | head -1)
           cp "$IMAGE" pkg-root/out-ruan66.android17/arch/arm64/boot/Image
 
-          # Consolidate kernel.release
           REL=$(find ruan-artifacts -name "kernel.release" | head -1)
           cp "$REL" pkg-root/out-ruan66.android17/include/config/kernel.release
 
-          # Consolidate DTBs
           find ruan-artifacts -name "*.dtb" -exec cp -f {} pkg-root/out-ruan66.android17/arch/arm64/boot/dts/vendor/qcom/ \;
 
-          # Consolidate modules (.ko files)
           find ruan-artifacts -name "*.ko" -exec cp -f {} pkg-root/out-ruan66.android17/ \;
 
           echo "Build root contents:"
@@ -1068,18 +1017,14 @@ jobs:
           mkdir -p pkg-root/out-dizi66.android17/arch/arm64/boot/dts/vendor/qcom
           mkdir -p pkg-root/out-dizi66.android17/include/config
 
-          # Consolidate Image
           IMAGE=$(find dizi-artifacts -name "Image" -path "*/arch/arm64/boot/*" | head -1)
           cp "$IMAGE" pkg-root/out-dizi66.android17/arch/arm64/boot/Image
 
-          # Consolidate kernel.release
           REL=$(find dizi-artifacts -name "kernel.release" | head -1)
           cp "$REL" pkg-root/out-dizi66.android17/include/config/kernel.release
 
-          # Consolidate DTBs
           find dizi-artifacts -name "*.dtb" -exec cp -f {} pkg-root/out-dizi66.android17/arch/arm64/boot/dts/vendor/qcom/ \;
 
-          # Consolidate modules (.ko files)
           find dizi-artifacts -name "*.ko" -exec cp -f {} pkg-root/out-dizi66.android17/ \;
 
           echo "Build root contents:"
