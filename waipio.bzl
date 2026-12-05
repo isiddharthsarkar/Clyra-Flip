@@ -1,3 +1,6 @@
+# Clyra-Flip Kernel 6.6.192 — waipio Bazel target
+# Independent build for Xiaomi ruan/dizi (SM7435), Android 17
+# Made from scratch — not a fork or rebrand of any other project.
 load(":image_opts.bzl", "boot_image_opts")
 load(":msm_kernel_la.bzl", "define_msm_la")
 load(":target_variants.bzl", "la_variants")
