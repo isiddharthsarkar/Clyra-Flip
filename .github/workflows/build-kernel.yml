@@ -312,6 +312,14 @@ jobs:
             exit 1
           }
 
+      - name: Upload RUAN Image build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ruan-image-build-log-${{ github.run_id }}
+          path: build-ruan-image.log
+          retention-days: 14
+
       - name: Package RUAN Image output
         run: |
           mkdir -p ruan-image-out/arch/arm64/boot ruan-image-out/include/config
