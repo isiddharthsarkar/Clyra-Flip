@@ -139,6 +139,12 @@ patch_cmdline "msm_drm.fbdev_con" "msm_drm.fbdev_con=1"
 patch_cmdline "drm_kms_helper.fbdev_emulation" "drm_kms_helper.fbdev_emulation=1"
 patch_cmdline "video" "video=msm_drm:fbcon"
 patch_cmdline "earlycon" "earlycon"
+
+# Skip loading the ROM's incompatible 5.10 vendor modules (prevents
+# machine_dlkm symbol version mismatches like cdev_tevent_alloc).
+# The 6.6 kernel has its own built-in drivers; the ROM's 5.10 modules
+# are not compatible and would cause boot failures.
+patch_cmdline "module.ignore_loads" "module.ignore_loads=1"
 ui_print "Early framebuffer and bootlogo parameters applied to boot cmdline."
 ui_print " "
 
@@ -148,6 +154,10 @@ ui_print " "
 slot=$(getprop ro.boot.slot_suffix 2>/dev/null);
 [ "$slot" ] || slot=$(sed -n 's/^androidboot\.slot_suffix = "\(.*\)"$/\1/p' /proc/bootconfig 2>/dev/null);
 [ "$slot" ] || slot=$(grep -o 'androidboot.slot_suffix=[^ ]*' /proc/cmdline | cut -d= -f2);
+[ "$slot" ] || case $(bootctl get-current-slot 2>/dev/null) in
+  0) slot=_a;;
+  1) slot=_b;;
+esac;
 case $slot in
   _a|_b) ;;\
   a|b)   slot="_$slot" ;;\
