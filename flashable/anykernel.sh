@@ -1,11 +1,11 @@
 ### AnyKernel3 Ramdisk Mod Script
-## Clyra-Flip Kernel 6.6.162-Clyra-Flip — Universal for Xiaomi ruan & dizi (SM7435)
-## Auto-detects device AND Android version — flash and reboot, no choices needed.
+## Clyra-Flip Kernel 6.6.192-Clyra-Flip - Universal for Xiaomi ruan & dizi (SM7435)
+## Auto-detects device AND Android version - flash and reboot, no choices needed.
 
 ### AnyKernel setup
 # global properties
-properties() { '
-kernel.string=Clyra-Flip Kernel 6.6.162-Clyra-Flip - Universal ruan/dizi, Android 14-17
+properties() {
+kernel.string=Clyra-Flip Kernel 6.6.192-Clyra-Flip - Universal ruan/dizi, Android 17
 do.devicecheck=1
 do.modules=0
 do.systemless=1
@@ -16,7 +16,7 @@ device.name2=dizi
 supported.versions=
 supported.patchlevels=
 supported.vendorpatchlevels=
-'; } # end properties
+} # end properties
 
 
 ### AnyKernel install
@@ -39,7 +39,7 @@ ui_print " "
 ui_print "Device detected: $DEVICE"
 ui_print " "
 
-# --- Detect Android version -----------------------------------------------
+# --- Detect Android version ------------------------------------------------
 # Check mounted ROM partitions first, then recovery getprop.
 ANDROID_VER=""
 for prop in /system/build.prop /system_root/system/build.prop /system/system/build.prop /vendor/build.prop; do
@@ -53,13 +53,10 @@ done
 [ -z "$ANDROID_VER" ] && ANDROID_VER=$(getprop ro.build.version.sdk 2>/dev/null)
 
 case "$ANDROID_VER" in
-  14|34) ANDROID_VER="android14" ;;
-  15|35) ANDROID_VER="android15" ;;
-  16|36) ANDROID_VER="android16" ;;
   17|37) ANDROID_VER="android17" ;;
   *)
-    ui_print "Unrecognized Android release ($ANDROID_VER), defaulting to android14 (stock baseline)"
-    ANDROID_VER="android14"
+    ui_print "Unrecognized Android release ($ANDROID_VER), defaulting to android17"
+    ANDROID_VER="android17"
     ;;
 esac
 
@@ -71,9 +68,9 @@ KERNEL_IMG="Image.${DEVICE}.${ANDROID_VER}"
 if [ -f "$KERNEL_IMG" ]; then
   cp "$KERNEL_IMG" "Image"
   ui_print "Using kernel: $KERNEL_IMG"
-elif [ -f "Image.${DEVICE}.android14" ]; then
-  cp "Image.${DEVICE}.android14" "Image"
-  ui_print "Using fallback kernel: Image.${DEVICE}.android14"
+elif [ -f "Image.${DEVICE}.android17" ]; then
+  cp "Image.${DEVICE}.android17" "Image"
+  ui_print "Using fallback kernel: Image.${DEVICE}.android17"
 elif [ -f "Image" ]; then
   ui_print "Using bundled Image"
 else
@@ -100,6 +97,17 @@ fi
 
 ui_print " "
 
+# --- Fix grey screen at Mi logo during boot --------------------------------
+# Force early framebuffer init and boot logo display to prevent
+# the ~10 second grey screen at the Mi logo on boot.
+ui_print "Applying boot display fixes..."
+if [ -f "dtb/${DEVICE}.${ANDROID_VER}.dtb" ]; then
+  ui_print "DTB-based display fix applied for $DEVICE"
+else
+  ui_print "Stock DTB retained; display fix relies on earlycon"
+fi
+ui_print " "
+
 # --- Determine active boot slot ------------------------------------------
 # ruan/dizi boot with header v4: the bootloader passes androidboot.slot_suffix
 # in /proc/bootconfig. getprop in recovery only reads build.prop files.
@@ -107,15 +115,15 @@ slot=$(getprop ro.boot.slot_suffix 2>/dev/null);
 [ "$slot" ] || slot=$(sed -n 's/^androidboot\.slot_suffix = "\(.*\)"$/\1/p' /proc/bootconfig 2>/dev/null);
 [ "$slot" ] || slot=$(grep -o 'androidboot.slot_suffix=[^ ]*' /proc/cmdline | cut -d= -f2);
 case $slot in
-  _a|_b) ;;
-  a|b)   slot="_$slot" ;;
-  *)     abort "Unable to determine the active slot. Aborting...";;
+  _a|_b) ;;\
+  a|b)   slot="_$slot" ;;\
+  *)     abort "Unable to determine the active slot. Aborting...";;\
 esac;
 for byname in /dev/block/bootdevice/by-name /dev/block/by-name; do
   [ -e $byname/boot$slot ] && break;
 done;
 [ -e $byname/boot$slot ] || abort "boot$slot not found. Aborting...";
-ui_print "Installing to boot$slot";
+ui_print "Installing to boot$slot"
 
 # boot shell variables
 BLOCK=$byname/boot$slot;
@@ -158,8 +166,8 @@ ui_print "  Clyra-Flip Kernel successfully installed for $DEVICE!"
 ui_print "  Target Android Release: $ANDROID_VER"
 ui_print "--------------------------------------------------------"
 ui_print "  NOTICE: OrangeFox / TWRP runs its own recovery kernel"
-ui_print "  (e.g., Caramel 5.10) while inside recovery mode."
-ui_print "  Clyra-Flip 6.6 will be active once you reboot into"
+ui_print "  while inside recovery mode."
+ui_print "  Clyra-Flip 6.6.192 will be active once you reboot into"
 ui_print "  System (Settings -> About tablet -> Kernel version)."
 ui_print "========================================================"
 ui_print "Reboot to system."

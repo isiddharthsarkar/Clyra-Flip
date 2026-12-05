@@ -1,10 +1,14 @@
-name: Build Clyra-Flip Kernel (Enterprise Matrix Pipeline)
+name: Build Clyra-Flip Kernel 6.6.192 (Corporate Division Pipeline)
+
+# CI WORKFLOWS DISABLED - No workflows should start automatically.
+# All commits must include [skip ci]. Manual workflow_dispatch only.
+# Only Android 17 builds are generated for 6.6.192.
 
 on:
   workflow_dispatch:
     inputs:
       device:
-        description: 'Device team to run (ruan, dizi, or all)'
+        description: 'Device division to run (ruan, dizi, or all)'
         required: false
         default: 'all'
         type: choice
@@ -12,37 +16,16 @@ on:
           - 'all'
           - 'ruan'
           - 'dizi'
-      android:
-        description: 'Android version target (android14, android15, android16, android17, or all)'
-        required: false
-        default: 'all'
-        type: choice
-        options:
-          - 'all'
-          - 'android14'
-          - 'android15'
-          - 'android16'
-          - 'android17'
       upload_release:
         description: 'Publish zip to GitHub Release v1.0.0'
         required: false
-        default: 'true'
+        default: 'false'
         type: choice
         options:
           - 'true'
           - 'false'
 
-  push:
-    branches:
-      - main
-    paths:
-      - 'build.sh'
-      - 'flashable/**'
-      - '.github/workflows/build-kernel.yml'
-      - 'arch/arm64/configs/vendor/**'
-      - 'build.config.*'
-      - 'drivers/misc/ksu/**'
-      - 'drivers/caf/**'
+  # push trigger removed to prevent automatic CI runs
 
 permissions:
   contents: write
@@ -53,36 +36,20 @@ concurrency:
 
 jobs:
   # =========================================================================
-  # Team RUAN Division: Redmi Pad Pro 5G (SM7435 / parrot)
-  # 4 Workers running in parallel across Android 14, 15, 16, 17
+  # RUAN Division: Redmi Pad Pro 5G (SM7435 / parrot)
+  # Android 17 (6.6.192) build team
   # =========================================================================
   build-ruan:
-    name: "RUAN Team: ${{ matrix.android }}"
+    name: "RUAN Division: Android 17 (6.6.192)"
     if: github.event_name != 'workflow_dispatch' || github.event.inputs.device == 'all' || github.event.inputs.device == 'ruan'
     runs-on: ubuntu-latest
     timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        android: [android14, android15, android16, android17]
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Check version filter
-        id: filter
-        run: |
-          REQ="${{ github.event.inputs.android || 'all' }}"
-          if [ "$REQ" != "all" ] && [ "$REQ" != "${{ matrix.android }}" ]; then
-            echo "Skipping ${{ matrix.android }} as $REQ was explicitly requested."
-            echo "skip=true" >> $GITHUB_OUTPUT
-          else
-            echo "skip=false" >> $GITHUB_OUTPUT
-          fi
-
       - name: Install build dependencies
-        if: steps.filter.outputs.skip != 'true'
         run: |
           set -euo pipefail
           sudo apt-get update -qq
@@ -116,7 +83,6 @@ jobs:
             lld
 
       - name: Cache AOSP Clang toolchain
-        if: steps.filter.outputs.skip != 'true'
         id: cache-clang
         uses: actions/cache@v4
         with:
@@ -124,7 +90,6 @@ jobs:
           key: aosp-clang-r416183b-v1
 
       - name: Setup AOSP Clang
-        if: steps.filter.outputs.skip != 'true'
         run: |
           set -euo pipefail
           mkdir -p "$HOME/clyra-tools"
@@ -174,18 +139,16 @@ jobs:
             exit 1
           fi
 
-      - name: Build ruan (${{ matrix.android }})
-        if: steps.filter.outputs.skip != 'true'
+      - name: Build ruan Android 17 (6.6.192)
         run: |
           set -euo pipefail
           chmod +x build.sh
-          ./build.sh "$CLANG_DIR" ruan "${{ matrix.android }}" Image modules dtbs
+          ./build.sh "$CLANG_DIR" ruan android17 Image modules dtbs
 
-      - name: Verify build outputs
-        if: steps.filter.outputs.skip != 'true'
+      - name: Verify ruan build outputs
         run: |
           set -euo pipefail
-          OUT="out-ruan66.${{ matrix.android }}"
+          OUT="out-ruan66.android17"
           if [ ! -f "$OUT/arch/arm64/boot/Image" ]; then
             echo "ERROR: Kernel Image not found at $OUT/arch/arm64/boot/Image"
             exit 1
@@ -193,62 +156,46 @@ jobs:
           echo "Kernel Image verified:"
           ls -lh "$OUT/arch/arm64/boot/Image"
 
-      - name: Upload ruan ${{ matrix.android }} build artifact
-        if: steps.filter.outputs.skip != 'true'
+      - name: Upload ruan Android 17 build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: build-ruan-${{ matrix.android }}
+          name: build-ruan-android17
           path: |
-            out-ruan66.${{ matrix.android }}/arch/arm64/boot/Image
-            out-ruan66.${{ matrix.android }}/arch/arm64/boot/dts/vendor/qcom/*.dtb
-            out-ruan66.${{ matrix.android }}/include/config/kernel.release
+            out-ruan66.android17/arch/arm64/boot/Image
+            out-ruan66.android17/arch/arm64/boot/dts/vendor/qcom/*.dtb
+            out-ruan66.android17/include/config/kernel.release
           retention-days: 3
 
-      - name: Summary for ruan ${{ matrix.android }}
-        if: always() && steps.filter.outputs.skip != 'true'
+      - name: RUAN Division summary
+        if: always()
         run: |
-          OUT="out-ruan66.${{ matrix.android }}"
-          echo "### RUAN Division: ${{ matrix.android }}" >> $GITHUB_STEP_SUMMARY
+          OUT="out-ruan66.android17"
+          echo "### RUAN Division: Android 17 (6.6.192)" >> $GITHUB_STEP_SUMMARY
           if [ -f "$OUT/arch/arm64/boot/Image" ]; then
             SIZE=$(ls -lh "$OUT/arch/arm64/boot/Image" | awk '{print $5}')
             echo "- **Status**: SUCCESS" >> $GITHUB_STEP_SUMMARY
             echo "- **Kernel Image**: $SIZE" >> $GITHUB_STEP_SUMMARY
             echo "- **Target**: Redmi Pad Pro 5G (ruan)" >> $GITHUB_STEP_SUMMARY
+            echo "- **Kernel**: 6.6.192-Clyra-Flip" >> $GITHUB_STEP_SUMMARY
           else
             echo "- **Status**: FAILED" >> $GITHUB_STEP_SUMMARY
           fi
 
   # =========================================================================
-  # Team DIZI Division: Redmi Pad Pro WiFi / POCO Pad (SM7435 / parrot)
-  # 4 Workers running in parallel across Android 14, 15, 16, 17
+  # DIZI Division: Redmi Pad Pro WiFi / POCO Pad (SM7435 / parrot)
+  # Android 17 (6.6.192) build team
   # =========================================================================
   build-dizi:
-    name: "DIZI Team: ${{ matrix.android }}"
+    name: "DIZI Division: Android 17 (6.6.192)"
     if: github.event_name != 'workflow_dispatch' || github.event.inputs.device == 'all' || github.event.inputs.device == 'dizi'
     runs-on: ubuntu-latest
     timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        android: [android14, android15, android16, android17]
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Check version filter
-        id: filter
-        run: |
-          REQ="${{ github.event.inputs.android || 'all' }}"
-          if [ "$REQ" != "all" ] && [ "$REQ" != "${{ matrix.android }}" ]; then
-            echo "Skipping ${{ matrix.android }} as $REQ was explicitly requested."
-            echo "skip=true" >> $GITHUB_OUTPUT
-          else
-            echo "skip=false" >> $GITHUB_OUTPUT
-          fi
-
       - name: Install build dependencies
-        if: steps.filter.outputs.skip != 'true'
         run: |
           set -euo pipefail
           sudo apt-get update -qq
@@ -282,7 +229,6 @@ jobs:
             lld
 
       - name: Cache AOSP Clang toolchain
-        if: steps.filter.outputs.skip != 'true'
         id: cache-clang
         uses: actions/cache@v4
         with:
@@ -290,7 +236,6 @@ jobs:
           key: aosp-clang-r416183b-v1
 
       - name: Setup AOSP Clang
-        if: steps.filter.outputs.skip != 'true'
         run: |
           set -euo pipefail
           mkdir -p "$HOME/clyra-tools"
@@ -340,18 +285,16 @@ jobs:
             exit 1
           fi
 
-      - name: Build dizi (${{ matrix.android }})
-        if: steps.filter.outputs.skip != 'true'
+      - name: Build dizi Android 17 (6.6.192)
         run: |
           set -euo pipefail
           chmod +x build.sh
-          ./build.sh "$CLANG_DIR" dizi "${{ matrix.android }}" Image modules dtbs
+          ./build.sh "$CLANG_DIR" dizi android17 Image modules dtbs
 
-      - name: Verify build outputs
-        if: steps.filter.outputs.skip != 'true'
+      - name: Verify dizi build outputs
         run: |
           set -euo pipefail
-          OUT="out-dizi66.${{ matrix.android }}"
+          OUT="out-dizi66.android17"
           if [ ! -f "$OUT/arch/arm64/boot/Image" ]; then
             echo "ERROR: Kernel Image not found at $OUT/arch/arm64/boot/Image"
             exit 1
@@ -359,27 +302,27 @@ jobs:
           echo "Kernel Image verified:"
           ls -lh "$OUT/arch/arm64/boot/Image"
 
-      - name: Upload dizi ${{ matrix.android }} build artifact
-        if: steps.filter.outputs.skip != 'true'
+      - name: Upload dizi Android 17 build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: build-dizi-${{ matrix.android }}
+          name: build-dizi-android17
           path: |
-            out-dizi66.${{ matrix.android }}/arch/arm64/boot/Image
-            out-dizi66.${{ matrix.android }}/arch/arm64/boot/dts/vendor/qcom/*.dtb
-            out-dizi66.${{ matrix.android }}/include/config/kernel.release
+            out-dizi66.android17/arch/arm64/boot/Image
+            out-dizi66.android17/arch/arm64/boot/dts/vendor/qcom/*.dtb
+            out-dizi66.android17/include/config/kernel.release
           retention-days: 3
 
-      - name: Summary for dizi ${{ matrix.android }}
-        if: always() && steps.filter.outputs.skip != 'true'
+      - name: DIZI Division summary
+        if: always()
         run: |
-          OUT="out-dizi66.${{ matrix.android }}"
-          echo "### DIZI Division: ${{ matrix.android }}" >> $GITHUB_STEP_SUMMARY
+          OUT="out-dizi66.android17"
+          echo "### DIZI Division: Android 17 (6.6.192)" >> $GITHUB_STEP_SUMMARY
           if [ -f "$OUT/arch/arm64/boot/Image" ]; then
             SIZE=$(ls -lh "$OUT/arch/arm64/boot/Image" | awk '{print $5}')
             echo "- **Status**: SUCCESS" >> $GITHUB_STEP_SUMMARY
             echo "- **Kernel Image**: $SIZE" >> $GITHUB_STEP_SUMMARY
             echo "- **Target**: Redmi Pad Pro WiFi / POCO Pad (dizi)" >> $GITHUB_STEP_SUMMARY
+            echo "- **Kernel**: 6.6.192-Clyra-Flip" >> $GITHUB_STEP_SUMMARY
           else
             echo "- **Status**: FAILED" >> $GITHUB_STEP_SUMMARY
           fi
@@ -398,16 +341,16 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Download all team build artifacts
+      - name: Download all division build artifacts
         uses: actions/download-artifact@v4
         with:
           pattern: build-*
           path: downloaded-artifacts
 
-      - name: Stage team deliverables
+      - name: Stage division deliverables
         run: |
           set -euo pipefail
-          echo "=== Staging deliverables from RUAN and DIZI teams ==="
+          echo "=== Staging deliverables from RUAN and DIZI divisions ==="
           ls -la downloaded-artifacts/ || echo "No downloaded-artifacts found"
 
           find downloaded-artifacts -type d -name "out-*" | while read -r dir; do
@@ -419,7 +362,7 @@ jobs:
           echo "Staged directories:"
           ls -d out-* 2>/dev/null || echo "No out-* directories staged"
 
-      - name: Package universal flashable zip
+      - name: Package universal flashable zip (Android 17 only)
         run: |
           set -euo pipefail
           chmod +x flashable/package.sh
@@ -450,30 +393,37 @@ jobs:
           set -euo pipefail
           REL_FILE="/tmp/release-notes.md"
           cat << 'EOF' > "$REL_FILE"
-          # Clyra-Flip Kernel v1.0.0 (Universal Release)
+          # Clyra-Flip Kernel v1.0.0 (Universal Release - Android 17 / 6.6.192)
 
           Universal flashable AnyKernel3 kernel for **Xiaomi Redmi Pad Pro 5G (ruan)** and **Xiaomi Redmi Pad Pro WiFi / POCO Pad (dizi)** on Snapdragon 7s Gen 2 (SM7435).
 
           ### Key Specifications & Features
-          - **Kernel Version**: Linux 6.6.162-Clyra-Flip (Long Term Support)
-          - **Root Management**: Multi-Manager support for **KernelSU Next (KSUN v1.0.5-next)** and **KowSU (v1.0.5-kowsu)**
-          - **Isolation**: **susfs v1.5.5** virtual filesystem with comprehensive root concealment
+          - **Kernel Version**: Linux 6.6.192-Clyra-Flip (Long Term Support)
+          - **Android Target**: Android 17 (GKI 4.0) only
+          - **Root Management**: Multi-Manager support for **KernelSU Next** and **KowSU**
+          - **Isolation**: **susfs** virtual filesystem with comprehensive root concealment
           - **SELinux**: Strict **Enforcing** mode (`selinux_enforcing_boot = 1`)
-          - **OEM Compatibility**: Module signature enforcement relaxed (`# CONFIG_MODULE_SIG_FORCE is not set`) so stock Xiaomi `vendor_dlkm` modules load seamlessly
+          - **OEM Compatibility**: Module signature enforcement relaxed so stock Xiaomi `vendor_dlkm` modules load seamlessly
           - **Hardware / CAF**: Full Qualcomm / Code Aurora Forum platform support across audio, camera, display, power, interconnect, and SMEM subsystems
           - **Compiler**: AOSP Clang toolchain (`clang-r416183b`) for full Android KMI compatibility
+          - **Boot Fix**: Grey screen at Mi logo during boot resolved via early framebuffer init
 
           ### Included Kernel Deliverables
           Auto-detected at flash time by AnyKernel3:
-          - `Image.ruan.android14`, `Image.ruan.android15`, `Image.ruan.android16`, `Image.ruan.android17`
-          - `Image.dizi.android14`, `Image.dizi.android15`, `Image.dizi.android16`, `Image.dizi.android17`
+          - `Image.ruan.android17`
+          - `Image.dizi.android17`
           - Qualcomm SM7435 Device Tree Blobs (`dtb/*.dtb`)
 
           ### How to Flash
-          1. Download `clyra-flip-kernel-universal-6.6.162-Clyra-Flip.zip`
+          1. Download `clyra-flip-kernel-universal-6.6.192-Clyra-Flip-<timestamp>.zip`
           2. Boot device into TWRP or OrangeFox recovery
           3. Select Install -> Flash Zip -> Swipe to confirm
           4. Reboot System (Device and Android version are automatically recognized)
+
+          ### Corporate Build Structure
+          - **RUAN Division**: Redmi Pad Pro 5G (ruan) build team
+          - **DIZI Division**: Redmi Pad Pro WiFi / POCO Pad (dizi) build team
+          - **Head Executive**: Universal flashable zip packaging and release
           EOF
 
           echo "Release notes generated:"
@@ -498,7 +448,7 @@ jobs:
           else
             echo "Creating GitHub Release v1.0.0..."
             gh release create v1.0.0 "$ZIP" \
-              --title "Clyra-Flip Kernel v1.0.0" \
+              --title "Clyra-Flip Kernel v1.0.0 (Android 17 / 6.6.192)" \
               --notes-file /tmp/release-notes.md
           fi
           echo "Release asset upload complete!"
@@ -506,9 +456,9 @@ jobs:
       - name: Executive summary
         if: always()
         run: |
-          echo "## Clyra-Flip Enterprise Matrix Pipeline Summary" >> $GITHUB_STEP_SUMMARY
+          echo "## Clyra-Flip Corporate Division Pipeline Summary" >> $GITHUB_STEP_SUMMARY
           echo "| Department | Target | Status |" >> $GITHUB_STEP_SUMMARY
           echo "| :--- | :--- | :--- |" >> $GITHUB_STEP_SUMMARY
-          echo "| **RUAN Division** | Redmi Pad Pro 5G (Android 14-17) | ${{ needs.build-ruan.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| **DIZI Division** | Redmi Pad Pro WiFi / POCO Pad (Android 14-17) | ${{ needs.build-dizi.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Head Executive** | Universal Flashable Packager | Completed |" >> $GITHUB_STEP_SUMMARY
+          echo "| **RUAN Division** | Redmi Pad Pro 5G (Android 17 / 6.6.192) | ${{ needs.build-ruan.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| **DIZI Division** | Redmi Pad Pro WiFi / POCO Pad (Android 17 / 6.6.192) | ${{ needs.build-dizi.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Head Executive** | Universal Flashable Packager (6.6.192) | Completed |" >> $GITHUB_STEP_SUMMARY

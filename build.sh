@@ -1,30 +1,22 @@
 #!/bin/bash
-# ruan/dizi 6.6 kernel build.
+# Clyra-Flip 6.6.192 kernel build for Xiaomi ruan & dizi (SM7435 / parrot)
+# Corporate Division Build Script
 #
-# Usage: build.sh [clang-dir] [ruan|dizi] [android14|android15|android16|android17] [make targets...]
+# Usage: build.sh [clang-dir] [ruan|dizi] [android17] [make targets...]
 #
-# Without arguments, builds the default ruan config
-# (gki_defconfig + parrot + ruan + debugfs), matching the stock ROM.
+# Without arguments, builds the default ruan config for Android 17.
 #
 # With a device and Android version argument, sources
-# build.config.<device>.android<NN> and builds a GKI-compliant kernel for
-# that Android release, suitable for both HyperOS and AOSP vendor ramdisks.
-# The same kernel binary works with HyperOS, AOSP, OneUI 8+, ColorOS and
-# any other Android-based ROM, since they all use the same Android kernel
-# interfaces.
+# build.config.<device>.android17 and builds a GKI-compliant kernel.
 #
 # Build requirements:
 #   - AOSP clang (tested with clang-r416183b, the compiler of the GKI builds).
-#     Another compiler changes symbol CRCs and stock vendor modules will
-#     no longer load. Set CLANG_DIR or pass the clang directory as the first
-#     argument.
 #   - aarch64-linux-gnu- cross toolchain (CROSS_COMPILE)
 #   - GNU make
 #
-#   ./build.sh ruan android14                           # Android 14 / GKI 2.0
-#   ./build.sh dizi android15 Image                     # Android 15 / GKI 3.0, build Image only
-#   ./build.sh ruan android16 modules dtbs              # Android 16 / GKI 3.1
-#   ./build.sh dizi android17                           # Android 17 / GKI 4.0
+#   ./build.sh ruan android17                           # Android 17 / GKI 4.0
+#   ./build.sh dizi android17 Image                     # Android 17, Image only
+#   ./build.sh ruan android17 modules dtbs              # Android 17, modules + DTBs
 set -euo pipefail
 
 K=$(cd "$(dirname "$0")" && pwd)
@@ -42,11 +34,8 @@ for arg in "$@"; do
 done
 
 # --- Clang setup -----------------------------------------------------------
-# Prefer CLANG_DIR env var, then the directory argument, then a default
-# location next to the kernel tree.
 CLANG_DIR="${CLANG_DIR:-${CLANG_DIR_ARG:-}}"
 if [ -z "$CLANG_DIR" ]; then
-    # Try common locations
     for candidate in \
         "$K/../clang-r416183b" \
         "$K/../clang-r563880c" \
@@ -62,11 +51,9 @@ if [ -z "$CLANG_DIR" ] || [ ! -x "$CLANG_DIR/bin/clang" ]; then
     echo "error: AOSP clang not found." >&2
     echo "       Set CLANG_DIR to a directory containing bin/clang" >&2
     echo "       (e.g. CLANG_DIR=/path/to/clang-r416183b)" >&2
-    echo "       Stock vendor modules require clang-r416183b for KMI compatibility." >&2
     exit 1
 fi
 
-# Verify clang version (requires r416183b for KMI compatibility)
 CLANG_VERSION=$("$CLANG_DIR/bin/clang" --version 2>/dev/null | head -1)
 echo "Using clang: $CLANG_VERSION"
 echo "Clang dir:   $CLANG_DIR"
@@ -96,7 +83,7 @@ for arg in "${REMAINING_ARGS[@]}"; do
         ruan|dizi)
             DEVICE="$arg"
             ;;
-        android14|android15|android16|android17)
+        android17)
             ANDROID_VER="$arg"
             ;;
         *)
@@ -107,36 +94,42 @@ done
 
 # Default device is ruan.
 [ -n "$DEVICE" ] || DEVICE=ruan
+
+# Only Android 17 is supported for 6.6.192 builds
+[ -n "$ANDROID_VER" ] || ANDROID_VER=android17
+if [ "$ANDROID_VER" != "android17" ]; then
+    echo "error: Only android17 is supported for Clyra-Flip 6.6.192 builds." >&2
+    echo "       Use: ./build.sh <clang-dir> <ruan|dizi> android17" >&2
+    exit 1
+fi
+
 O=${O:-$K/out-${DEVICE}66}
-[ -n "$ANDROID_VER" ] && O="${O}.${ANDROID_VER}"
+O="${O}.${ANDROID_VER}"
 
 M=(make -C "$K" O="$O" ARCH=arm64 LLVM=1 LLVM_IAS=1 \
     CROSS_COMPILE="$CROSS_COMPILE" \
     CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
     HOSTCFLAGS="$HOSTCFLAGS" HOSTLDFLAGS="$HOSTLDFLAGS")
 
+echo "========================================"
+echo "  Clyra-Flip 6.6.192 Corporate Build"
+echo "========================================"
 echo "Device:      $DEVICE"
+echo "Android:     $ANDROID_VER (GKI 4.0)"
 echo "Output dir:  $O"
+echo "Kernel:      6.6.192-Clyra-Flip"
+echo ""
 
-if [ -n "$ANDROID_VER" ]; then
-    BC="$K/build.config.${DEVICE}.${ANDROID_VER}"
-    if [ ! -f "$BC" ]; then
-        echo "error: build config not found: $BC" >&2
-        exit 1
-    fi
-    # shellcheck source=/dev/null
-    . "$BC"
-    echo "Android:     $ANDROID_VER (GKI $GKI_VERSION)"
-    echo "Configs:     $CONFIG_FILES"
-    "${M[@]}" $CONFIG_FILES
-else
-    echo "Android:     stock ROM config"
-    if [ "$DEVICE" = "dizi" ]; then
-        "${M[@]}" gki_defconfig vendor/parrot_GKI.config vendor/dizi_GKI.config vendor/debugfs.config
-    else
-        "${M[@]}" gki_defconfig vendor/parrot_GKI.config vendor/ruan_GKI.config vendor/debugfs.config
-    fi
+BC="$K/build.config.${DEVICE}.${ANDROID_VER}"
+if [ ! -f "$BC" ]; then
+    echo "error: build config not found: $BC" >&2
+    exit 1
 fi
+
+# shellcheck source=/dev/null
+. "$BC"
+echo "Configs:     $CONFIG_FILES"
+"${M[@]}" $CONFIG_FILES
 
 if [ ${#TARGETS[@]} -gt 0 ]; then
     set -- "${TARGETS[@]}"
