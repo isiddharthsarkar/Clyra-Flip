@@ -2,7 +2,7 @@ name: Build Clyra-Flip Kernel 6.6.192 (Granular Split Pipeline)
 
 # Builds Android 17 (6.6.192) kernel zips for TWRP / OrangeFox
 # Manual workflow_dispatch only — no automatic CI runs on push.
-# All commits must include [skip ci]. Only Android 17 builds are generated.
+# Only Android 17 builds are generated.
 # Jobs are split into small independent parts for precise error isolation.
 # Corporate division: RUAN Division, DIZI Division, Head Executive.
 
