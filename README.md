@@ -1,22 +1,19 @@
 # Clyra-Flip Kernel
 
-**Clyra-Flip** is a custom Linux kernel built from scratch for the Xiaomi Redmi Pad Pro and POCO Pad tablet family. Based on Linux stable **6.6.192 LTS**, it targets the Qualcomm Snapdragon 7s Gen 2 (SM7435) platform powering the **Redmi Pad Pro 5G / POCO Pad 5G (`ruan`)** and **Redmi Pad Pro WiFi / POCO Pad WiFi (`dizi`)**.
+**Clyra-Flip** is a Linux kernel for the Xiaomi Redmi Pad Pro and POCO Pad tablet family. Based on Linux stable **6.6.192 LTS**, it targets the Qualcomm Snapdragon 7s Gen 2 (SM7435) platform powering the **Redmi Pad Pro 5G / POCO Pad 5G (`ruan`)** and **Redmi Pad Pro WiFi / POCO Pad WiFi (`dizi`)**.
 
-Clyra-Flip is not a fork or a rebrand of another project. It is an independent kernel build, developed specifically for ruan and dizi, packaged into a single universal flashable AnyKernel3 zip for Android 17.
+It is packaged into a single universal flashable AnyKernel3 zip for Android 17.
 
 ---
 
 ## About Clyra-Flip
 
-Clyra-Flip was created to provide a clean, modern, 6.6 LTS kernel experience for the Redmi Pad Pro and POCO Pad tablets on Android 17. Every line of the build pipeline, the AnyKernel3 installer, and the packaging scripts were written specifically for this device pair — ruan and dizi only. No other device types, no legacy Android versions, no carryover from 5.10 or older kernels.
+Clyra-Flip provides a 6.6 LTS kernel for the Redmi Pad Pro and POCO Pad tablets on Android 17. The build pipeline, AnyKernel3 installer, and packaging scripts are configured for this device pair — ruan and dizi only.
 
-**What makes Clyra-Flip different:**
+**Supported devices:**
 
-- Built exclusively for **ruan** (Redmi Pad Pro 5G / POCO Pad 5G) and **dizi** (Redmi Pad Pro WiFi / POCO Pad WiFi)
-- Android 17 only — no Android 14, 15, or 16 support
-- Linux 6.6.192 LTS — not 5.10, not any older stable
-- Universal AnyKernel3 zip: one flashable file, automatic device detection
-- Designed for HyperOS, AOSP-based ROMs, and custom Android 17 builds on ruan/dizi
+- **ruan** (Redmi Pad Pro 5G / POCO Pad 5G)
+- **dizi** (Redmi Pad Pro WiFi / POCO Pad WiFi)
 
 ---
 
