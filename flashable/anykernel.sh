@@ -22,18 +22,21 @@ supported.vendorpatchlevels=
 ### AnyKernel install
 
 # --- Detect device ---------------------------------------------------------
-# Try several sources so the zip works in TWRP, OrangeFox, and stock recovery.
-DEVICE=$(getprop ro.product.device 2>/dev/null)
-[ -z "$DEVICE" ] && DEVICE=$(getprop ro.build.product 2>/dev/null)
-[ -z "$DEVICE" ] && DEVICE=$(getprop ro.product.name 2>/dev/null)
-[ -z "$DEVICE" ] && DEVICE=$(cat /proc/device-tree/model 2>/dev/null | tr -d '\0')
-[ -z "$DEVICE" ] && DEVICE=$(cat /proc/device-tree/compatible 2>/dev/null | tr '\0' ' ')
+# Check hardware devicetree first (case-insensitive) so cross-device recoveries
+# or unified ROMs (e.g. ruan/garnet props on dizi hardware) still resolve accurately,
+# then fall back to recovery/ROM properties.
+DT_MODEL=$(cat /proc/device-tree/model 2>/dev/null | tr -d '\0' | tr '[:upper:]' '[:lower:]')
+DT_COMPAT=$(cat /proc/device-tree/compatible 2>/dev/null | tr '\0' ' ' | tr '[:upper:]' '[:lower:]')
+PROP_DEV=$( (getprop ro.product.device 2>/dev/null; getprop ro.build.product 2>/dev/null; getprop ro.product.name 2>/dev/null) | tr '\n' ' ' | tr '[:upper:]' '[:lower:]')
 
-case "$DEVICE" in
-  *ruan*|*2405CPCFAG*)  DEVICE="ruan" ;;
-  *dizi*|*POCO*Pad*|*2405CPCFBG*) DEVICE="dizi" ;;
-  *)       abort "Unsupported device: $DEVICE. Aborting..." ;;
-esac
+DEVICE=""
+for src in "$DT_MODEL $DT_COMPAT" "$PROP_DEV"; do
+  case "$src" in
+    *ruan*|*2405cpcfag*)  DEVICE="ruan"; break ;;
+    *dizi*|*poco*pad*|*2405cpcfbg*) DEVICE="dizi"; break ;;
+  esac
+done
+[ -n "$DEVICE" ] || abort "Unsupported device (dt='$DT_MODEL', props='$PROP_DEV'). Aborting..."
 
 ui_print " "
 ui_print "Device detected: $DEVICE"
@@ -127,27 +130,6 @@ fi
 
 ui_print " "
 
-# --- Fix bootloop over bootlogo and grey screen at Mi logo -----------------
-# Force early framebuffer init and early console output to prevent
-# the device from bootlooping over the bootlogo.
-# Adds drm.debug, msm_drm.fbdev_con, drm_kms_helper.fbdev_emulation,
-# video=msm_drm:fbcon, and earlycon so the display initializes early
-# before the Mi logo animation starts, preventing bootloop.
-ui_print "Applying early framebuffer and bootlogo fixes..."
-patch_cmdline "drm.debug" "drm.debug=0x1f"
-patch_cmdline "msm_drm.fbdev_con" "msm_drm.fbdev_con=1"
-patch_cmdline "drm_kms_helper.fbdev_emulation" "drm_kms_helper.fbdev_emulation=1"
-patch_cmdline "video" "video=msm_drm:fbcon"
-patch_cmdline "earlycon" "earlycon"
-
-# Skip loading the ROM's incompatible 5.10 vendor modules (prevents
-# machine_dlkm symbol version mismatches like cdev_tevent_alloc).
-# The 6.6 kernel has its own built-in drivers; the ROM's 5.10 modules
-# are not compatible and would cause boot failures.
-patch_cmdline "module.ignore_loads" "module.ignore_loads=1"
-ui_print "Early framebuffer and bootlogo parameters applied to boot cmdline."
-ui_print " "
-
 # --- Determine active boot slot ------------------------------------------
 # ruan/dizi boot with header v4: the bootloader passes androidboot.slot_suffix
 # in /proc/bootconfig. getprop in recovery only reads build.prop files.
@@ -178,15 +160,34 @@ PATCH_VBMETA_FLAG=auto;
 # import functions/variables and setup patching - see for reference (DO NOT REMOVE)
 . tools/ak3-core.sh;
 
+# Split boot image first so patch_cmdline can edit the extracted boot header/cmdline.
+split_boot;
+
+# --- Fix bootloop over bootlogo and grey screen at Mi logo -----------------
+# Force early framebuffer init and early console output to prevent
+# the device from bootlooping over the bootlogo.
+ui_print "Applying early framebuffer and bootlogo fixes..."
+patch_cmdline "drm.debug" "drm.debug=0x1f"
+patch_cmdline "msm_drm.fbdev_con" "msm_drm.fbdev_con=1"
+patch_cmdline "drm_kms_helper.fbdev_emulation" "drm_kms_helper.fbdev_emulation=1"
+patch_cmdline "video" "video=msm_drm:fbcon"
+patch_cmdline "earlycon" "earlycon"
+ui_print "Early framebuffer and bootlogo parameters applied to boot cmdline."
+ui_print " "
+
 # GKI: only the kernel in boot is replaced. The vendor modules, dtb and
 # ramdisks of the ROM stay as they are.
-split_boot;
 flash_boot;
 
 # --- Post-install verification: confirm Clyra-Flip 6.6.192, not caramel ---
 ui_print " "
 ui_print "Verifying installed kernel is Clyra-Flip 6.6.192 (not caramel 5.10)..."
-INSTALLED_CHECK=$(strings "$BLOCK" 2>/dev/null | grep -m1 "Clyra-Flip" || true)
+INSTALLED_CHECK=""
+if command -v strings >/dev/null 2>&1; then
+  INSTALLED_CHECK=$(strings "$BLOCK" 2>/dev/null | grep -m1 "Clyra-Flip" || true)
+else
+  INSTALLED_CHECK=$(grep -ao "Clyra-Flip" "$BLOCK" 2>/dev/null | head -n1 || true)
+fi
 if [ -n "$INSTALLED_CHECK" ]; then
   ui_print "OK: Clyra-Flip 6.6.192 kernel confirmed installed on boot$slot"
 else

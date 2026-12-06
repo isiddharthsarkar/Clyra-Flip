@@ -17,11 +17,8 @@ obj-$(CONFIG_CAMSS_QCOM) += camera/
 obj-$(CONFIG_QCOM_CAMSS) += camera/
 obj-$(CONFIG_QCOM_CAMERA_SENSOR) += camera/
 
-# CAF Display
+# CAF Display (canonical driver lives in drivers/gpu/drm/msm/)
 obj-$(CONFIG_MSM_DISPLAY) += display/
-obj-$(CONFIG_DRM_MSM) += display/
-obj-$(CONFIG_DRM_MSM_DPU) += display/
-obj-$(CONFIG_DRM_MSM_HDMI) += display/
 
 # CAF Power Management
 obj-$(CONFIG_QCOM_SPMI_PMIC) += power/

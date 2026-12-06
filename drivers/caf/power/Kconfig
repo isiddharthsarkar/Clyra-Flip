@@ -3,12 +3,6 @@
 # CAF Power Management configuration
 #
 
-config QCOM_PDC
-	bool "QCOM Power Debug Controller"
-	default n
-	help
-	  QCOM Power Debug Controller driver.
-
 config QCOM_RPMT
 	bool "QCOM RPM Timer"
 	default n

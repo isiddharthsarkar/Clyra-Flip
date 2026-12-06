@@ -13,7 +13,6 @@ config ARCH_QCOM_CAF
 	select QCOM_SMEM_SDP
 	select QCOM_SMD_RPM
 	select QCOM_RMTFS_MEM
-	select QCOM_PDC
 	select QCOM_SPMI_PMIC
 	select QCOM_SPMI_ADSP
 	select QCOM_SPMI_PMIC_ARB
@@ -84,13 +83,6 @@ config SND_SOC_QCOM_WCD
 	help
 	  Qualcomm WCD (Wideband Codec) audio codec support.
 
-config SND_SOC_QDSP6
-	bool "CAF QDSP6 audio transport"
-	depends on SND_SOC_QCOM
-	default y
-	help
-	  QDSP6 audio transport layer for CAF audio.
-
 endmenu # CAF Audio
 
 # ---------------------------------------------------------------
@@ -125,6 +117,7 @@ endmenu # CAF Camera
 
 # ---------------------------------------------------------------
 # CAF Display subsystem
+# (Canonical DRM_MSM / DRM_MSM_DPU / DRM_MSM_HDMI live in drivers/gpu/drm/msm/Kconfig)
 # ---------------------------------------------------------------
 
 menu "CAF Display"
@@ -132,33 +125,8 @@ menu "CAF Display"
 config MSM_DISPLAY
 	bool "CAF Qualcomm MSM Display support"
 	depends on ARCH_QCOM_CAF && DRM
-	select DRM_MSM
-	select DRM_MSM_DPU
-	select DRM_MSM_HDMI
 	help
-	  CAF display support for Qualcomm MSM display pipeline
-	  including DPU (Display Processing Unit) and HDMI.
-
-config DRM_MSM
-	bool "DRM MSM display driver"
-	depends on MSM_DISPLAY
-	default y
-	help
-	  Direct Rendering Manager driver for Qualcomm MSM displays.
-
-config DRM_MSM_DPU
-	bool "DRM MSM DPU (Display Processing Unit)"
-	depends on DRM_MSM
-	default y
-	help
-	  DPU driver for Qualcomm display processing.
-
-config DRM_MSM_HDMI
-	bool "DRM MSM HDMI"
-	depends on DRM_MSM
-	default n
-	help
-	  HDMI output support for Qualcomm displays.
+	  CAF display stub option (legacy). Use DRM_MSM in drivers/gpu/drm/msm/.
 
 endmenu # CAF Display
 
@@ -196,13 +164,6 @@ config QCOM_SPMI_WRAPPER
 	default y
 	help
 	  SPMI wrapper driver.
-
-config QCOM_PDC
-	bool "QCOM Power Debug Controller"
-	depends on ARCH_QCOM_CAF
-	default y
-	help
-	  Power Debug Controller for Qualcomm power domain debugging.
 
 config QCOM_RPMH_ADSP
 	bool "QCOM RPMH ADSP"
