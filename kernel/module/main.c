@@ -3139,6 +3139,15 @@ static int load_module(struct load_info *info, const char __user *uargs,
 	return err;
 }
 
+/*
+ * Allow booting a monolithic 6.6 kernel over an unmodified 5.10 / Android 12.1
+ * vendor partition: vendor_modprobe.sh aborts on the first 5.10 .ko load error
+ * and never sets vendor.all.modules.ready, causing init to wait indefinitely.
+ * Passing module.ignore_loads=1 makes init_module/finit_module succeed no-op.
+ */
+static bool ignore_loads;
+module_param(ignore_loads, bool, 0644);
+
 SYSCALL_DEFINE3(init_module, void __user *, umod,
 		unsigned long, len, const char __user *, uargs)
 {
@@ -3148,6 +3157,8 @@ SYSCALL_DEFINE3(init_module, void __user *, umod,
 	err = may_init_module();
 	if (err)
 		return err;
+	if (ignore_loads)
+		return 0;
 
 	pr_debug("init_module: umod=%p, len=%lu, uargs=%p\n",
 	       umod, len, uargs);
@@ -3301,6 +3312,8 @@ SYSCALL_DEFINE3(finit_module, int, fd, const char __user *, uargs, int, flags)
 	err = may_init_module();
 	if (err)
 		return err;
+	if (ignore_loads)
+		return 0;
 
 	pr_debug("finit_module: fd=%d, uargs=%p, flags=%i\n", fd, uargs, flags);
 

@@ -160,23 +160,9 @@ PATCH_VBMETA_FLAG=auto;
 # import functions/variables and setup patching - see for reference (DO NOT REMOVE)
 . tools/ak3-core.sh;
 
-# Split boot image first so patch_cmdline can edit the extracted boot header/cmdline.
-split_boot;
-
-# --- Fix bootloop over bootlogo and grey screen at Mi logo -----------------
-# Force early framebuffer init and early console output to prevent
-# the device from bootlooping over the bootlogo.
-ui_print "Applying early framebuffer and bootlogo fixes..."
-patch_cmdline "drm.debug" "drm.debug=0x1f"
-patch_cmdline "msm_drm.fbdev_con" "msm_drm.fbdev_con=1"
-patch_cmdline "drm_kms_helper.fbdev_emulation" "drm_kms_helper.fbdev_emulation=1"
-patch_cmdline "video" "video=msm_drm:fbcon"
-patch_cmdline "earlycon" "earlycon"
-ui_print "Early framebuffer and bootlogo parameters applied to boot cmdline."
-ui_print " "
-
 # GKI: only the kernel in boot is replaced. The vendor modules, dtb and
 # ramdisks of the ROM stay as they are.
+split_boot;
 flash_boot;
 
 # --- Post-install verification: confirm Clyra-Flip 6.6.192, not caramel ---
@@ -207,8 +193,11 @@ set_perm_recursive 0 0 755 644 $RAMDISK/*;
 set_perm_recursive 0 0 750 750 $RAMDISK/init* $RAMDISK/sbin;
 } # end attributes
 
-# vendor_boot install (only if custom DTB provided in zip)
-if [ -f "dtb" ] && [ -e "$byname/vendor_boot$slot" ]; then
+# vendor_boot install: patch vendor_cmdline with module.ignore_loads=1 so
+# older 5.10 / Android 12.1 vendor_dlkm module loading does not block init,
+# and apply custom DTB if provided in zip.
+if [ -e "$byname/vendor_boot$slot" ]; then
+  rm -f "$AKHOME/Image" "$AKHOME/Image."*
   BLOCK=$byname/vendor_boot$slot;
   IS_SLOT_DEVICE=0;
   RAMDISK_COMPRESSION=auto;
@@ -216,7 +205,14 @@ if [ -f "dtb" ] && [ -e "$byname/vendor_boot$slot" ]; then
 
   reset_ak;
   split_boot;
-  write_boot;
+  ui_print "Patching vendor_boot cmdline for Android 12.1 / 5.10 vendor compatibility..."
+  patch_cmdline "module.ignore_loads" "module.ignore_loads=1"
+  patch_cmdline "drm.debug" "drm.debug=0x1f"
+  patch_cmdline "msm_drm.fbdev_con" "msm_drm.fbdev_con=1"
+  patch_cmdline "drm_kms_helper.fbdev_emulation" "drm_kms_helper.fbdev_emulation=1"
+  patch_cmdline "video" "video=msm_drm:fbcon"
+  patch_cmdline "earlycon" "earlycon"
+  flash_boot;
 fi
 ## end vendor_boot install
 
