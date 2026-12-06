@@ -75,4 +75,5 @@ obj-$(CONFIG_PKVM_SMC_FILTER)  += pkvm-smc/
 obj-y				+= hwid/
 obj-$(CONFIG_SIMTRAY_STATUS)	+= simtray/
 obj-y		+= ruan_bringup.o
+obj-$(CONFIG_ARCH_PARROT)	+= securemsm/
 obj-$(CONFIG_KERNEL_SU)	+= ksu/

@@ -117,17 +117,6 @@ else
   abort "Aborting installation..."
 fi
 
-# --- Optional DTB for this device ------------------------------------------
-if [ -f "dtb/${DEVICE}.${ANDROID_VER}.dtb" ]; then
-  cp "dtb/${DEVICE}.${ANDROID_VER}.dtb" "dtb"
-  ui_print "Using DTB: dtb/${DEVICE}.${ANDROID_VER}.dtb"
-elif [ -f "dtb/${DEVICE}.dtb" ]; then
-  cp "dtb/${DEVICE}.dtb" "dtb"
-  ui_print "Using DTB: dtb/${DEVICE}.dtb"
-else
-  ui_print "Keeping stock ROM DTB"
-fi
-
 ui_print " "
 
 # --- Determine active boot slot ------------------------------------------
@@ -197,7 +186,16 @@ set_perm_recursive 0 0 750 750 $RAMDISK/init* $RAMDISK/sbin;
 # older 5.10 / Android 12.1 vendor_dlkm module loading does not block init,
 # and apply custom DTB if provided in zip.
 if [ -e "$byname/vendor_boot$slot" ]; then
-  rm -f "$AKHOME/Image" "$AKHOME/Image."*
+  rm -rf "$AKHOME/Image" "$AKHOME/Image."* "$AKHOME/dtb"
+  if [ -f "$AKHOME/dtbs/${DEVICE}.${ANDROID_VER}.dtb" ]; then
+    cp "$AKHOME/dtbs/${DEVICE}.${ANDROID_VER}.dtb" "$AKHOME/dtb"
+    ui_print "Staging DTB for vendor_boot: dtbs/${DEVICE}.${ANDROID_VER}.dtb"
+  elif [ -f "$AKHOME/dtbs/${DEVICE}.dtb" ]; then
+    cp "$AKHOME/dtbs/${DEVICE}.dtb" "$AKHOME/dtb"
+    ui_print "Staging DTB for vendor_boot: dtbs/${DEVICE}.dtb"
+  else
+    ui_print "Keeping stock ROM DTB in vendor_boot"
+  fi
   BLOCK=$byname/vendor_boot$slot;
   IS_SLOT_DEVICE=0;
   RAMDISK_COMPRESSION=auto;
@@ -207,11 +205,6 @@ if [ -e "$byname/vendor_boot$slot" ]; then
   split_boot;
   ui_print "Patching vendor_boot cmdline for Android 12.1 / 5.10 vendor compatibility..."
   patch_cmdline "module.ignore_loads" "module.ignore_loads=1"
-  patch_cmdline "drm.debug" "drm.debug=0x1f"
-  patch_cmdline "msm_drm.fbdev_con" "msm_drm.fbdev_con=1"
-  patch_cmdline "drm_kms_helper.fbdev_emulation" "drm_kms_helper.fbdev_emulation=1"
-  patch_cmdline "video" "video=msm_drm:fbcon"
-  patch_cmdline "earlycon" "earlycon"
   flash_boot;
 fi
 ## end vendor_boot install

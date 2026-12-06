@@ -430,4 +430,13 @@ config ADI
 	  and SSM (Silicon Secured Memory).  Intended consumers of this
 	  driver include crash and makedumpfile.
 
+config MSM_ADSPRPC
+	tristate "QTI FastRPC driver"
+	select QCOM_PDR_HELPERS
+	depends on RPMSG && QCOM_SECURE_BUFFER && PM_SLEEP && HAS_DMA && CMA && MMU
+	help
+	  The legacy Qualcomm FastRPC driver (/dev/adsprpc-smd and friends)
+	  that the vendor libadsprpc talks to. It lets clients make
+	  remote method invocations on the ADSP and CDSP.
+
 endmenu

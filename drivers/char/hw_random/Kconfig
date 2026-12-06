@@ -574,6 +574,12 @@ config HW_RANDOM_JH7110
 	  To compile this driver as a module, choose M here.
 	  The module will be called jh7110-trng.
 
+config HW_RANDOM_MSM_LEGACY
+	tristate "QTI Random Number Generator support (legacy)"
+	depends on HW_RANDOM && ARCH_QCOM
+	help
+	  The PRNG engine on Qualcomm chips (qcom,msm-rng).
+
 endif # HW_RANDOM
 
 config UML_RANDOM

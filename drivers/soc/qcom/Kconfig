@@ -1297,4 +1297,11 @@ config SENSORS_SSC
 	  exercising sensor use-cases. This driver loads firmware files
 	  for SSC and also does time synchronization with DSP clock.
 
+config MSM_CDSP_LOADER
+	tristate "CDSP loader"
+	depends on REMOTEPROC
+	help
+	  Boots the compute DSP through remoteproc when userspace writes 1
+	  to /sys/kernel/boot_cdsp/boot, as the vendor init scripts do.
+
 endmenu

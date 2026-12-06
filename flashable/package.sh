@@ -114,19 +114,28 @@ for DEVICE in $DEVICES; do
       find "$OUT_DIR" -name "*.ko" -exec cp -f {} "$MODULES_DIR/" \; 2>/dev/null || true
     fi
 
-    # Copy DTBs from this build
+    # Copy DTBs from this build into dtbs/ (avoiding collision with AK3's dtb file target)
+    mkdir -p "$ZIP_DIR/dtbs"
+    RUAN_DTB="$OUT_DIR/arch/arm64/boot/dts/ruan/ruan.dtb"
+    [ -f "$RUAN_DTB" ] || RUAN_DTB="$OUT_DIR/arch/arm64/boot/dts/vendor/qcom/ruan.dtb"
+    if [ -f "$RUAN_DTB" ]; then
+      cp "$RUAN_DTB" "$ZIP_DIR/dtbs/${DEVICE}.${ANDROID_VER}.dtb"
+      DTB_COUNT=$((DTB_COUNT + 1))
+      echo "DTB copied:      dtbs/${DEVICE}.${ANDROID_VER}.dtb"
+    fi
     DTB_DIR="$OUT_DIR/arch/arm64/boot/dts/vendor/qcom"
     if [ -d "$DTB_DIR" ]; then
-      mkdir -p "$ZIP_DIR/dtb"
       for dtb in "$DTB_DIR"/*.dtb; do
         if [ -f "$dtb" ]; then
           dtb_name=$(basename "$dtb")
-          cp "$dtb" "$ZIP_DIR/dtb/${dtb_name%.dtb}.${ANDROID_VER}.dtb"
+          [ "$dtb_name" = "ruan.dtb" ] && [ -f "$ZIP_DIR/dtbs/${DEVICE}.${ANDROID_VER}.dtb" ] && continue
+          cp "$dtb" "$ZIP_DIR/dtbs/${dtb_name%.dtb}.${ANDROID_VER}.dtb"
           DTB_COUNT=$((DTB_COUNT + 1))
-          echo "DTB copied:      ${dtb_name%.dtb}.${ANDROID_VER}.dtb"
+          echo "DTB copied:      dtbs/${dtb_name%.dtb}.${ANDROID_VER}.dtb"
         fi
       done
     fi
+    rmdir "$ZIP_DIR/dtbs" 2>/dev/null || true
   done
 done
 

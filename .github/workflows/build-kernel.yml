@@ -538,7 +538,10 @@ jobs:
       - name: Package DTBs output
         run: |
           set -euo pipefail
-          mkdir -p ruan-dtbs-out/arch/arm64/boot/dts/vendor/qcom
+          mkdir -p ruan-dtbs-out/arch/arm64/boot/dts/ruan ruan-dtbs-out/arch/arm64/boot/dts/vendor/qcom
+          if [ -d out-ruan66.android17/arch/arm64/boot/dts/ruan ]; then
+            find out-ruan66.android17/arch/arm64/boot/dts/ruan/ -name "*.dtb" -exec cp -f {} ruan-dtbs-out/arch/arm64/boot/dts/ruan/ \;
+          fi
           if [ -d out-ruan66.android17/arch/arm64/boot/dts/vendor/qcom ]; then
             find out-ruan66.android17/arch/arm64/boot/dts/vendor/qcom/ -name "*.dtb" -exec cp -f {} ruan-dtbs-out/arch/arm64/boot/dts/vendor/qcom/ \;
           fi
@@ -979,7 +982,10 @@ jobs:
       - name: Package DTBs output
         run: |
           set -euo pipefail
-          mkdir -p dizi-dtbs-out/arch/arm64/boot/dts/vendor/qcom
+          mkdir -p dizi-dtbs-out/arch/arm64/boot/dts/ruan dizi-dtbs-out/arch/arm64/boot/dts/vendor/qcom
+          if [ -d out-dizi66.android17/arch/arm64/boot/dts/ruan ]; then
+            find out-dizi66.android17/arch/arm64/boot/dts/ruan/ -name "*.dtb" -exec cp -f {} dizi-dtbs-out/arch/arm64/boot/dts/ruan/ \;
+          fi
           if [ -d out-dizi66.android17/arch/arm64/boot/dts/vendor/qcom ]; then
             find out-dizi66.android17/arch/arm64/boot/dts/vendor/qcom/ -name "*.dtb" -exec cp -f {} dizi-dtbs-out/arch/arm64/boot/dts/vendor/qcom/ \;
           fi
@@ -1100,6 +1106,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p pkg-root/out-ruan66.android17/arch/arm64/boot
+          mkdir -p pkg-root/out-ruan66.android17/arch/arm64/boot/dts/ruan
           mkdir -p pkg-root/out-ruan66.android17/arch/arm64/boot/dts/vendor/qcom
           mkdir -p pkg-root/out-ruan66.android17/include/config
 
@@ -1109,7 +1116,8 @@ jobs:
           REL=$(find ruan-artifacts -name "kernel.release" | head -1)
           cp "$REL" pkg-root/out-ruan66.android17/include/config/kernel.release
 
-          find ruan-artifacts -name "*.dtb" -exec cp -f {} pkg-root/out-ruan66.android17/arch/arm64/boot/dts/vendor/qcom/ \;
+          find ruan-artifacts -path "*/dts/ruan/*.dtb" -exec cp -f {} pkg-root/out-ruan66.android17/arch/arm64/boot/dts/ruan/ \;
+          find ruan-artifacts -path "*/dts/vendor/qcom/*.dtb" -exec cp -f {} pkg-root/out-ruan66.android17/arch/arm64/boot/dts/vendor/qcom/ \;
           find ruan-artifacts -name "*.ko" -exec cp -f {} pkg-root/out-ruan66.android17/ \;
 
           echo "Build root contents:"
@@ -1151,6 +1159,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p pkg-root/out-dizi66.android17/arch/arm64/boot
+          mkdir -p pkg-root/out-dizi66.android17/arch/arm64/boot/dts/ruan
           mkdir -p pkg-root/out-dizi66.android17/arch/arm64/boot/dts/vendor/qcom
           mkdir -p pkg-root/out-dizi66.android17/include/config
 
@@ -1160,7 +1169,8 @@ jobs:
           REL=$(find dizi-artifacts -name "kernel.release" | head -1)
           cp "$REL" pkg-root/out-dizi66.android17/include/config/kernel.release
 
-          find dizi-artifacts -name "*.dtb" -exec cp -f {} pkg-root/out-dizi66.android17/arch/arm64/boot/dts/vendor/qcom/ \;
+          find dizi-artifacts -path "*/dts/ruan/*.dtb" -exec cp -f {} pkg-root/out-dizi66.android17/arch/arm64/boot/dts/ruan/ \;
+          find dizi-artifacts -path "*/dts/vendor/qcom/*.dtb" -exec cp -f {} pkg-root/out-dizi66.android17/arch/arm64/boot/dts/vendor/qcom/ \;
           find dizi-artifacts -name "*.ko" -exec cp -f {} pkg-root/out-dizi66.android17/ \;
 
           echo "Build root contents:"
