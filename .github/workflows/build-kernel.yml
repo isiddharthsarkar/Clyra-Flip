@@ -1,9 +1,7 @@
-name: Build Clyra-Flip Kernel 6.6.192 (Matrix Split Pipeline)
+name: Build Clyra-Flip Kernel 6.6.192 (Granular Split Pipeline)
 
 # Builds Android 17 (6.6.192) kernel zips for TWRP / OrangeFox
 # Manual workflow_dispatch only — no automatic CI runs on push.
-# Split via matrix strategy: 72+ parallel runs per device,
-# avoiding overload on single jobs with 10,000+ line logs.
 # Corporate division: RUAN Division, DIZI Division, Head Executive.
 
 on:
@@ -46,10 +44,17 @@ jobs:
       github.event_name == 'workflow_dispatch' &&
       (github.event.inputs.device == 'all' || github.event.inputs.device == 'ruan' || github.event.inputs.device == 'dizi')
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Restore AOSP Clang toolchain
+        uses: actions/cache/restore@v4
+        id: clang-cache
+        with:
+          path: /home/runner/clyra-tools/aosp-clang
+          key: aosp-clang-r416183b-v1
 
       - name: Install build dependencies
         run: |
@@ -59,44 +64,46 @@ jobs:
             build-essential git curl wget bc bison flex \
             libssl-dev libelf-dev libncurses5-dev libncursesw5-dev \
             dwarves xz-utils tar gzip unzip zip python3 \
-            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi rsync file make gcc clang llvm lld
+            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi rsync file make gcc
 
       - name: Setup AOSP Clang toolchain
         id: clang-dir
         run: |
           set -euo pipefail
-          mkdir -p "$HOME/clyra-tools"
           AOSP_CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-
-          if [ -x "$AOSP_CLANG_DIR/bin/clang" ]; then
-            echo "AOSP Clang restored from cache."
+          AOSP_CLANG_URL="https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/tags/android-12.1.0_r27/clang-r416183b.tar.gz"
+          if [ -x "$AOSP_CLANG_DIR/bin/clang" ] && [ -x "$AOSP_CLANG_DIR/bin/ld.lld" ]; then
+            echo "AOSP Clang toolchain ready: $AOSP_CLANG_DIR"
           else
-            echo "Using system Clang toolchain (installed by dependency step)..."
-            CLANG_BIN=$(command -v clang)
-            CLANG_VER=$("$CLANG_BIN" --version | head -1 | awk '{print $NF}')
-            echo "System clang version: $CLANG_VER"
-
-            mkdir -p "$AOSP_CLANG_DIR/bin"
-            ln -sf "$CLANG_BIN" "$AOSP_CLANG_DIR/bin/clang"
-            ln -sf "$(command -v clang++)" "$AOSP_CLANG_DIR/bin/clang++"
-            ln -sf "$(command -v ld.lld)" "$AOSP_CLANG_DIR/bin/ld.lld" 2>/dev/null || true
-            ln -sf "$(command -v llvm-ar)" "$AOSP_CLANG_DIR/bin/llvm-ar" 2>/dev/null || true
-            ln -sf "$(command -v llvm-nm)" "$AOSP_CLANG_DIR/bin/llvm-nm" 2>/dev/null || true
-            ln -sf "$(command -v llvm-objcopy)" "$AOSP_CLANG_DIR/bin/llvm-objcopy" 2>/dev/null || true
-            ln -sf "$(command -v llvm-objdump)" "$AOSP_CLANG_DIR/bin/llvm-objdump" 2>/dev/null || true
-            ln -sf "$(command -v llvm-readelf)" "$AOSP_CLANG_DIR/bin/llvm-readelf" 2>/dev/null || true
-            ln -sf "$(command -v llvm-strip)" "$AOSP_CLANG_DIR/bin/llvm-strip" 2>/dev/null || true
+            echo "Acquiring AOSP clang-r416183b..."
+            rm -rf "$AOSP_CLANG_DIR"
+            mkdir -p "$AOSP_CLANG_DIR"
+            TMP_TAR="$(mktemp /tmp/clang-r416183b.XXXXXX.tar.gz)"
+            trap 'rm -f "$TMP_TAR"' EXIT
+            if curl -fsSL --retry 3 --retry-delay 5 "$AOSP_CLANG_URL" -o "$TMP_TAR" && \
+               tar -xzf "$TMP_TAR" -C "$AOSP_CLANG_DIR" && \
+               [ -x "$AOSP_CLANG_DIR/bin/clang" ] && [ -x "$AOSP_CLANG_DIR/bin/ld.lld" ]; then
+              echo "Official AOSP clang-r416183b extracted."
+            else
+              echo "AOSP tarball unavailable; installing system clang/llvm/lld fallback..."
+              rm -rf "$AOSP_CLANG_DIR"
+              mkdir -p "$AOSP_CLANG_DIR/bin"
+              sudo apt-get update -qq
+              sudo apt-get install -y clang llvm lld
+              for tool in clang clang++ ld.lld llvm-ar llvm-nm llvm-objcopy llvm-objdump llvm-readelf llvm-strip; do
+                if TOOL_PATH="$(command -v "$tool" 2>/dev/null)"; then
+                  ln -sf "$TOOL_PATH" "$AOSP_CLANG_DIR/bin/$tool"
+                fi
+              done
+            fi
           fi
-
-          if [ -x "$AOSP_CLANG_DIR/bin/clang" ]; then
-            echo "clang-dir=$AOSP_CLANG_DIR" >> $GITHUB_OUTPUT
-            "$AOSP_CLANG_DIR/bin/clang" --version
-          else
-            echo "ERROR: Failed to initialize Clang toolchain."
-            exit 1
-          fi
+          [ -x "$AOSP_CLANG_DIR/bin/clang" ] && [ -x "$AOSP_CLANG_DIR/bin/ld.lld" ]
+          echo "clang-dir=$AOSP_CLANG_DIR" >> "$GITHUB_OUTPUT"
+          "$AOSP_CLANG_DIR/bin/clang" --version
+          "$AOSP_CLANG_DIR/bin/ld.lld" --version
 
       - name: Save AOSP Clang to cache
+        if: steps.clang-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         continue-on-error: true
         with:
@@ -104,7 +111,7 @@ jobs:
           key: aosp-clang-r416183b-v1
 
   # ============================================================================
-  # SECTION 2: RUAN DIVISION (matrix split)
+  # SECTION 2: RUAN DIVISION
   # ============================================================================
 
   ruan-defconfig:
@@ -126,164 +133,82 @@ jobs:
           path: /home/runner/clyra-tools/aosp-clang
           key: aosp-clang-r416183b-v1
 
-      - name: Setup AOSP Clang toolchain (fallback if cache miss)
-        if: steps.clang-cache.outputs.cache-hint != 'true'
+      - name: Ensure AOSP Clang toolchain
         run: |
           set -euo pipefail
-          mkdir -p "$HOME/clyra-tools"
           AOSP_CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          echo "Using system Clang toolchain (installed by dependency step)..."
-          CLANG_BIN=$(command -v clang)
-          CLANG_VER=$("$CLANG_BIN" --version | head -1 | awk '{print $NF}')
-          echo "System clang version: $CLANG_VER"
-
-          mkdir -p "$AOSP_CLANG_DIR/bin"
-          ln -sf "$CLANG_BIN" "$AOSP_CLANG_DIR/bin/clang"
-          ln -sf "$(command -v clang++)" "$AOSP_CLANG_DIR/bin/clang++"
-          ln -sf "$(command -v ld.lld)" "$AOSP_CLANG_DIR/bin/ld.lld" 2>/dev/null || true
-          ln -sf "$(command -v llvm-ar)" "$AOSP_CLANG_DIR/bin/llvm-ar" 2>/dev/null || true
-          ln -sf "$(command -v llvm-nm)" "$AOSP_CLANG_DIR/bin/llvm-nm" 2>/dev/null || true
-          ln -sf "$(command -v llvm-objcopy)" "$AOSP_CLANG_DIR/bin/llvm-objcopy" 2>/dev/null || true
-          ln -sf "$(command -v llvm-objdump)" "$AOSP_CLANG_DIR/bin/llvm-objdump" 2>/dev/null || true
-          ln -sf "$(command -v llvm-readelf)" "$AOSP_CLANG_DIR/bin/llvm-readelf" 2>/dev/null || true
-          ln -sf "$(command -v llvm-strip)" "$AOSP_CLANG_DIR/bin/llvm-strip" 2>/dev/null || true
-
-          if [ -x "$AOSP_CLANG_DIR/bin/clang" ]; then
-            echo "clang-dir=$AOSP_CLANG_DIR" >> $GITHUB_OUTPUT
-            "$AOSP_CLANG_DIR/bin/clang" --version
+          AOSP_CLANG_URL="https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/tags/android-12.1.0_r27/clang-r416183b.tar.gz"
+          if [ -x "$AOSP_CLANG_DIR/bin/clang" ] && [ -x "$AOSP_CLANG_DIR/bin/ld.lld" ]; then
+            echo "AOSP Clang toolchain ready: $AOSP_CLANG_DIR"
           else
-            echo "ERROR: Failed to initialize Clang toolchain."
-            exit 1
+            echo "Acquiring AOSP clang-r416183b..."
+            rm -rf "$AOSP_CLANG_DIR"
+            mkdir -p "$AOSP_CLANG_DIR"
+            TMP_TAR="$(mktemp /tmp/clang-r416183b.XXXXXX.tar.gz)"
+            trap 'rm -f "$TMP_TAR"' EXIT
+            if curl -fsSL --retry 3 --retry-delay 5 "$AOSP_CLANG_URL" -o "$TMP_TAR" && \
+               tar -xzf "$TMP_TAR" -C "$AOSP_CLANG_DIR" && \
+               [ -x "$AOSP_CLANG_DIR/bin/clang" ] && [ -x "$AOSP_CLANG_DIR/bin/ld.lld" ]; then
+              echo "Official AOSP clang-r416183b extracted."
+            else
+              echo "AOSP tarball unavailable; installing system clang/llvm/lld fallback..."
+              rm -rf "$AOSP_CLANG_DIR"
+              mkdir -p "$AOSP_CLANG_DIR/bin"
+              sudo apt-get update -qq
+              sudo apt-get install -y clang llvm lld
+              for tool in clang clang++ ld.lld llvm-ar llvm-nm llvm-objcopy llvm-objdump llvm-readelf llvm-strip; do
+                if TOOL_PATH="$(command -v "$tool" 2>/dev/null)"; then
+                  ln -sf "$TOOL_PATH" "$AOSP_CLANG_DIR/bin/$tool"
+                fi
+              done
+            fi
           fi
+          [ -x "$AOSP_CLANG_DIR/bin/clang" ] && [ -x "$AOSP_CLANG_DIR/bin/ld.lld" ]
+          "$AOSP_CLANG_DIR/bin/clang" --version
+          "$AOSP_CLANG_DIR/bin/ld.lld" --version
 
-      - name: Run defconfig for ruan android17
+      - name: Run defconfig and olddefconfig for ruan android17
         run: |
-          set -euo pipefail
+          set -eo pipefail
           export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
           export PATH="$CLANG_DIR/bin:$PATH"
           export CROSS_COMPILE=aarch64-linux-gnu-
           export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-          export HOSTCC=clang
-          export HOSTCXX=clang++
 
-          echo "=== Clang info ==="
-          "$CLANG_DIR/bin/clang" --version
-          echo "=== HOSTCC ==="
-          command -v clang
-          echo "=== Make defconfig ==="
-          set +e
-          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 \
+          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            gki_defconfig vendor/parrot_GKI.config vendor/ruan_GKI.config vendor/ruan_android17.config vendor/debugfs.config > /tmp/ruan-defconfig.log 2>&1
-          MAKE_RC=$?
-          cat /tmp/ruan-defconfig.log
-          exit $MAKE_RC
+            gki_defconfig vendor/parrot_GKI.config vendor/ruan_GKI.config vendor/ruan_android17.config vendor/debugfs.config \
+            2>&1 | tee /tmp/ruan-defconfig.log
+
+          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            olddefconfig 2>&1 | tee -a /tmp/ruan-defconfig.log
 
       - name: Upload ruan defconfig debug log
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ruan-defconfig-debug-${{ github.run_id }}
+          name: ruan-defconfig-log-${{ github.run_id }}
           path: /tmp/ruan-defconfig.log
           retention-days: 14
-
-      - name: Run olddefconfig for ruan android17
-        run: |
-          set -euo pipefail
-          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          export PATH="$CLANG_DIR/bin:$PATH"
-          export CROSS_COMPILE=aarch64-linux-gnu-
-          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-          export HOSTCC=clang
-          export HOSTCXX=clang++
-
-          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            olddefconfig
 
       - name: Upload ruan defconfig artifact
         uses: actions/upload-artifact@v4
         with:
           name: ruan-config-${{ github.run_id }}
           path: out-ruan66.android17/.config
+          include-hidden-files: true
+          if-no-files-found: error
           retention-days: 14
 
-  ruan-subdir-build:
-    name: "RUAN: Build ${{ matrix.subdir }} (android17)"
+  ruan-image:
+    name: "RUAN: Image (android17)"
     needs: [ruan-defconfig]
     if: >-
       github.event_name == 'workflow_dispatch' &&
       (github.event.inputs.device == 'all' || github.event.inputs.device == 'ruan')
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        subdir:
-          - kernel/bpf
-          - kernel/cgroup
-          - kernel/debug
-          - kernel/entry
-          - kernel/events
-          - kernel/irq
-          - kernel/locking
-          - kernel/module
-          - kernel/power
-          - kernel/printk
-          - kernel/rcu
-          - kernel/sched
-          - kernel/time
-          - kernel/trace
-          - mm/kasan
-          - mm/kfence
-          - mm/kmsan
-          - net/core
-          - net/ipv4
-          - net/ipv6
-          - net/netfilter
-          - net/wireless
-          - net/sched
-          - net/bridge
-          - net/unix
-          - net/can
-          - net/bluetooth
-          - fs/9p
-          - fs/btrfs
-          - fs/cachefiles
-          - fs/ceph
-          - fs/configfs
-          - fs/cramfs
-          - fs/debugfs
-          - fs/devpts
-          - fs/dlm
-          - fs/ecryptfs
-          - crypto/asymmetric_keys
-          - crypto/async_tx
-          - drivers/base/firmware_loader
-          - drivers/base/power
-          - drivers/base/regmap
-          - drivers/base/test
-          - drivers/net/appletalk
-          - drivers/net/bonding
-          - drivers/net/can
-          - drivers/net/dsa
-          - drivers/net/ethernet
-          - drivers/net/fddi
-          - drivers/net/hamradio
-          - drivers/net/hyperv
-          - drivers/char/agp
-          - drivers/char/hw_random
-          - drivers/char/ipmi
-          - drivers/char/mwave
-          - drivers/char/tpm
-          - drivers/char/xilinx_hwicap
-          - drivers/char/xillybus
-          - arch/arm64/boot
-          - arch/arm64/configs
-          - arch/arm64/crypto
-          - arch/arm64/geniezone
-          - arch/arm64/gunyah
-          - arch/arm64/hyperv
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -295,214 +220,77 @@ jobs:
           path: /home/runner/clyra-tools/aosp-clang
           key: aosp-clang-r416183b-v1
 
-      - name: Setup AOSP Clang toolchain (fallback if cache miss)
-        if: steps.clang-cache.outputs.cache-hint != 'true'
+      - name: Ensure AOSP Clang toolchain
         run: |
           set -euo pipefail
-          mkdir -p "$HOME/clyra-tools"
           AOSP_CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          echo "Using system Clang toolchain (installed by dependency step)..."
-          CLANG_BIN=$(command -v clang)
-          CLANG_VER=$("$CLANG_BIN" --version | head -1 | awk '{print $NF}')
-          echo "System clang version: $CLANG_VER"
-
-          mkdir -p "$AOSP_CLANG_DIR/bin"
-          ln -sf "$CLANG_BIN" "$AOSP_CLANG_DIR/bin/clang"
-          ln -sf "$(command -v clang++)" "$AOSP_CLANG_DIR/bin/clang++"
-          ln -sf "$(command -v ld.lld)" "$AOSP_CLANG_DIR/bin/ld.lld" 2>/dev/null || true
-          ln -sf "$(command -v llvm-ar)" "$AOSP_CLANG_DIR/bin/llvm-ar" 2>/dev/null || true
-          ln -sf "$(command -v llvm-nm)" "$AOSP_CLANG_DIR/bin/llvm-nm" 2>/dev/null || true
-          ln -sf "$(command -v llvm-objcopy)" "$AOSP_CLANG_DIR/bin/llvm-objcopy" 2>/dev/null || true
-          ln -sf "$(command -v llvm-objdump)" "$AOSP_CLANG_DIR/bin/llvm-objdump" 2>/dev/null || true
-          ln -sf "$(command -v llvm-readelf)" "$AOSP_CLANG_DIR/bin/llvm-readelf" 2>/dev/null || true
-          ln -sf "$(command -v llvm-strip)" "$AOSP_CLANG_DIR/bin/llvm-strip" 2>/dev/null || true
-          if [ -x "$AOSP_CLANG_DIR/bin/clang" ]; then
-            echo "clang-dir=$AOSP_CLANG_DIR" >> $GITHUB_OUTPUT
-            "$AOSP_CLANG_DIR/bin/clang" --version
+          AOSP_CLANG_URL="https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/tags/android-12.1.0_r27/clang-r416183b.tar.gz"
+          if [ -x "$AOSP_CLANG_DIR/bin/clang" ] && [ -x "$AOSP_CLANG_DIR/bin/ld.lld" ]; then
+            echo "AOSP Clang toolchain ready: $AOSP_CLANG_DIR"
           else
-            echo "ERROR: Failed to initialize Clang toolchain."
-            exit 1
+            echo "Acquiring AOSP clang-r416183b..."
+            rm -rf "$AOSP_CLANG_DIR"
+            mkdir -p "$AOSP_CLANG_DIR"
+            TMP_TAR="$(mktemp /tmp/clang-r416183b.XXXXXX.tar.gz)"
+            trap 'rm -f "$TMP_TAR"' EXIT
+            if curl -fsSL --retry 3 --retry-delay 5 "$AOSP_CLANG_URL" -o "$TMP_TAR" && \
+               tar -xzf "$TMP_TAR" -C "$AOSP_CLANG_DIR" && \
+               [ -x "$AOSP_CLANG_DIR/bin/clang" ] && [ -x "$AOSP_CLANG_DIR/bin/ld.lld" ]; then
+              echo "Official AOSP clang-r416183b extracted."
+            else
+              echo "AOSP tarball unavailable; installing system clang/llvm/lld fallback..."
+              rm -rf "$AOSP_CLANG_DIR"
+              mkdir -p "$AOSP_CLANG_DIR/bin"
+              sudo apt-get update -qq
+              sudo apt-get install -y clang llvm lld
+              for tool in clang clang++ ld.lld llvm-ar llvm-nm llvm-objcopy llvm-objdump llvm-readelf llvm-strip; do
+                if TOOL_PATH="$(command -v "$tool" 2>/dev/null)"; then
+                  ln -sf "$TOOL_PATH" "$AOSP_CLANG_DIR/bin/$tool"
+                fi
+              done
+            fi
           fi
+          [ -x "$AOSP_CLANG_DIR/bin/clang" ] && [ -x "$AOSP_CLANG_DIR/bin/ld.lld" ]
+          "$AOSP_CLANG_DIR/bin/clang" --version
+          "$AOSP_CLANG_DIR/bin/ld.lld" --version
 
       - name: Download ruan defconfig
         uses: actions/download-artifact@v4
         with:
           name: ruan-config-${{ github.run_id }}
-          path: /tmp/ruan-config-download
+          path: out-ruan66.android17
 
-      - name: Copy defconfig to build directory
-        run: |
-          mkdir -p out-ruan66.android17
-          cp /tmp/ruan-config-download/ruan-config-${{ github.run_id }}/.config out-ruan66.android17/.config
-          ls -la out-ruan66.android17/.config
-
-      - name: Run olddefconfig for ruan android17
+      - name: Verify ruan defconfig
         run: |
           set -euo pipefail
-          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          export PATH="$CLANG_DIR/bin:$PATH"
-          export CROSS_COMPILE=aarch64-linux-gnu-
-          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-          export HOSTCFLAGS=""
-          export HOSTLDFLAGS=""
-
-          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            olddefconfig
-
-      - name: Build ${{ matrix.subdir }} for ruan android17
-        run: |
-          set -euo pipefail
-          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          export PATH="$CLANG_DIR/bin:$PATH"
-          export CROSS_COMPILE=aarch64-linux-gnu-
-          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-          export HOSTCFLAGS=""
-          export HOSTLDFLAGS=""
-
-          set -x
-          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            ${{ matrix.subdir }} 2>&1 | tee build-ruan-${{ matrix.subdir }}.log || {
-            echo "=== BUILD ERROR TAIL ==="
-            tail -80 build-ruan-${{ matrix.subdir }}.log
-            exit 1
-          }
-
-      - name: Upload ruan ${{ matrix.subdir }} build log
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ruan-build-${{ matrix.subdir }}-log-${{ github.run_id }}
-          path: build-ruan-${{ matrix.subdir }}.log
-          retention-days: 14
-
-      - name: Collect ruan ${{ matrix.subdir }} objects
-        run: |
-          mkdir -p ruan-objs-${{ matrix.subdir }}
-          find out-ruan66.android17/${{ matrix.subdir }} -name "*.o" -print0 2>/dev/null | xargs -0 -I{} cp --parents {} ruan-objs-${{ matrix.subdir }}/ 2>/dev/null || true
-          echo "Objects collected:"
-          find ruan-objs-${{ matrix.subdir }} -name "*.o" 2>/dev/null | wc -l
-
-      - name: Upload ruan ${{ matrix.subdir }} objects
-        uses: actions/upload-artifact@v4
-        with:
-          name: ruan-objs-${{ matrix.subdir }}-${{ github.run_id }}
-          path: ruan-objs-${{ matrix.subdir }}/
-          retention-days: 14
-
-  ruan-image-link:
-    name: "RUAN: Image Link (android17)"
-    needs:
-      - ruan-subdir-build
-    if: >-
-      github.event_name == 'workflow_dispatch' &&
-      (github.event.inputs.device == 'all' || github.event.inputs.device == 'ruan')
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Restore AOSP Clang toolchain
-        uses: actions/cache/restore@v4
-        id: clang-cache
-        with:
-          path: /home/runner/clyra-tools/aosp-clang
-          key: aosp-clang-r416183b-v1
-
-      - name: Setup AOSP Clang toolchain (fallback if cache miss)
-        if: steps.clang-cache.outputs.cache-hint != 'true'
-        run: |
-          set -euo pipefail
-          mkdir -p "$HOME/clyra-tools"
-          AOSP_CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          echo "Using system Clang toolchain (installed by dependency step)..."
-          CLANG_BIN=$(command -v clang)
-          CLANG_VER=$("$CLANG_BIN" --version | head -1 | awk '{print $NF}')
-          echo "System clang version: $CLANG_VER"
-
-          mkdir -p "$AOSP_CLANG_DIR/bin"
-          ln -sf "$CLANG_BIN" "$AOSP_CLANG_DIR/bin/clang"
-          ln -sf "$(command -v clang++)" "$AOSP_CLANG_DIR/bin/clang++"
-          ln -sf "$(command -v ld.lld)" "$AOSP_CLANG_DIR/bin/ld.lld" 2>/dev/null || true
-          ln -sf "$(command -v llvm-ar)" "$AOSP_CLANG_DIR/bin/llvm-ar" 2>/dev/null || true
-          ln -sf "$(command -v llvm-nm)" "$AOSP_CLANG_DIR/bin/llvm-nm" 2>/dev/null || true
-          ln -sf "$(command -v llvm-objcopy)" "$AOSP_CLANG_DIR/bin/llvm-objcopy" 2>/dev/null || true
-          ln -sf "$(command -v llvm-objdump)" "$AOSP_CLANG_DIR/bin/llvm-objdump" 2>/dev/null || true
-          ln -sf "$(command -v llvm-readelf)" "$AOSP_CLANG_DIR/bin/llvm-readelf" 2>/dev/null || true
-          ln -sf "$(command -v llvm-strip)" "$AOSP_CLANG_DIR/bin/llvm-strip" 2>/dev/null || true
-          if [ -x "$AOSP_CLANG_DIR/bin/clang" ]; then
-            echo "clang-dir=$AOSP_CLANG_DIR" >> $GITHUB_OUTPUT
-            "$AOSP_CLANG_DIR/bin/clang" --version
-          else
-            echo "ERROR: Failed to initialize Clang toolchain."
-            exit 1
+          if [ ! -f out-ruan66.android17/.config ]; then
+            found_cfg=$(find out-ruan66.android17 -name ".config" -print -quit)
+            if [ -n "$found_cfg" ]; then
+              mv "$found_cfg" out-ruan66.android17/.config
+            else
+              echo "ERROR: .config not found after downloading ruan-config"
+              exit 1
+            fi
           fi
+          ls -lh out-ruan66.android17/.config
 
-      - name: Download ruan defconfig
-        uses: actions/download-artifact@v4
-        with:
-          name: ruan-config-${{ github.run_id }}
-          path: /tmp/ruan-config-download2
-
-      - name: Copy defconfig to build directory
+      - name: Build Image for ruan android17
         run: |
-          mkdir -p out-ruan66.android17
-          cp /tmp/ruan-config-download2/ruan-config-${{ github.run_id }}/.config out-ruan66.android17/.config
-
-      - name: Download all ruan subdir build objects
-        uses: actions/download-artifact@v4
-        with:
-          path: /tmp/ruan-objs-download
-
-      - name: Place all ruan objects into build directory
-        run: |
-          set -euo pipefail
-          # Download-artifact@v4 creates subdirectories per artifact name
-          find /tmp/ruan-objs-download -name "*.o" -print0 | while IFS= read -r -d '' obj; do
-            # Strip the /tmp/ruan-objs-download/ prefix and artifact subdir prefix
-            rel="${obj#/tmp/ruan-objs-download/}"
-            # rel is like "ruan-objs-kernel-bpf-${run_id}/kernel/bpf/some_file.o"
-            # We need to strip the artifact name prefix (everything up to first / after run_id)
-            # Find the part after the second-to-last run_id segment
-            artifact_prefix=$(echo "$rel" | cut -d/ -f1)
-            true_rel="${rel#$artifact_prefix/}"
-            mkdir -p "out-ruan66.android17/$(dirname "$true_rel")"
-            cp -f "$obj" "out-ruan66.android17/$true_rel"
-          done
-          echo "Total objects in build directory:"
-          find out-ruan66.android17 -name "*.o" | wc -l
-
-      - name: Run olddefconfig for ruan android17
-        run: |
-          set -euo pipefail
+          set -eo pipefail
           export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
           export PATH="$CLANG_DIR/bin:$PATH"
           export CROSS_COMPILE=aarch64-linux-gnu-
           export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-          export HOSTCFLAGS=""
-          export HOSTLDFLAGS=""
 
           make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
             olddefconfig
 
-      - name: Link ruan Image android17
-        run: |
-          set -x
-          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          export PATH="$CLANG_DIR/bin:$PATH"
-          export CROSS_COMPILE=aarch64-linux-gnu-
-          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-          export HOSTCFLAGS=""
-          export HOSTLDFLAGS=""
-
           make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            -j"$(nproc)" Image 2>&1 | tee build-ruan-image-link.log || {
+            -j"$(nproc)" Image 2>&1 | tee build-ruan-image.log || {
             echo "=== BUILD ERROR TAIL ==="
-            tail -80 build-ruan-image-link.log
+            tail -80 build-ruan-image.log
             exit 1
           }
 
@@ -510,12 +298,13 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ruan-image-link-log-${{ github.run_id }}
-          path: build-ruan-image-link.log
+          name: ruan-image-build-log-${{ github.run_id }}
+          path: build-ruan-image.log
           retention-days: 14
 
       - name: Package ruan Image output
         run: |
+          set -euo pipefail
           mkdir -p ruan-image-out/arch/arm64/boot ruan-image-out/include/config
           cp out-ruan66.android17/arch/arm64/boot/Image ruan-image-out/arch/arm64/boot/
           cp out-ruan66.android17/include/config/kernel.release ruan-image-out/include/config/
@@ -525,6 +314,7 @@ jobs:
         with:
           name: ruan-image-${{ github.run_id }}
           path: ruan-image-out/
+          if-no-files-found: error
           retention-days: 14
 
   ruan-modules:
@@ -534,15 +324,7 @@ jobs:
       github.event_name == 'workflow_dispatch' &&
       (github.event.inputs.device == 'all' || github.event.inputs.device == 'ruan')
     runs-on: ubuntu-latest
-    timeout-minutes: 50
-    strategy:
-      fail-fast: false
-      matrix:
-        category:
-          - core
-          - net
-          - drivers
-          - all
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -554,95 +336,102 @@ jobs:
           path: /home/runner/clyra-tools/aosp-clang
           key: aosp-clang-r416183b-v1
 
-      - name: Setup AOSP Clang toolchain (fallback if cache miss)
-        if: steps.clang-cache.outputs.cache-hint != 'true'
+      - name: Ensure AOSP Clang toolchain
         run: |
           set -euo pipefail
-          mkdir -p "$HOME/clyra-tools"
           AOSP_CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          echo "Using system Clang toolchain (installed by dependency step)..."
-          CLANG_BIN=$(command -v clang)
-          CLANG_VER=$("$CLANG_BIN" --version | head -1 | awk '{print $NF}')
-          echo "System clang version: $CLANG_VER"
-
-          mkdir -p "$AOSP_CLANG_DIR/bin"
-          ln -sf "$CLANG_BIN" "$AOSP_CLANG_DIR/bin/clang"
-          ln -sf "$(command -v clang++)" "$AOSP_CLANG_DIR/bin/clang++"
-          ln -sf "$(command -v ld.lld)" "$AOSP_CLANG_DIR/bin/ld.lld" 2>/dev/null || true
-          ln -sf "$(command -v llvm-ar)" "$AOSP_CLANG_DIR/bin/llvm-ar" 2>/dev/null || true
-          ln -sf "$(command -v llvm-nm)" "$AOSP_CLANG_DIR/bin/llvm-nm" 2>/dev/null || true
-          ln -sf "$(command -v llvm-objcopy)" "$AOSP_CLANG_DIR/bin/llvm-objcopy" 2>/dev/null || true
-          ln -sf "$(command -v llvm-objdump)" "$AOSP_CLANG_DIR/bin/llvm-objdump" 2>/dev/null || true
-          ln -sf "$(command -v llvm-readelf)" "$AOSP_CLANG_DIR/bin/llvm-readelf" 2>/dev/null || true
-          ln -sf "$(command -v llvm-strip)" "$AOSP_CLANG_DIR/bin/llvm-strip" 2>/dev/null || true
-          if [ -x "$AOSP_CLANG_DIR/bin/clang" ]; then
-            echo "clang-dir=$AOSP_CLANG_DIR" >> $GITHUB_OUTPUT
-            "$AOSP_CLANG_DIR/bin/clang" --version
+          AOSP_CLANG_URL="https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/tags/android-12.1.0_r27/clang-r416183b.tar.gz"
+          if [ -x "$AOSP_CLANG_DIR/bin/clang" ] && [ -x "$AOSP_CLANG_DIR/bin/ld.lld" ]; then
+            echo "AOSP Clang toolchain ready: $AOSP_CLANG_DIR"
           else
-            echo "ERROR: Failed to initialize Clang toolchain."
-            exit 1
+            echo "Acquiring AOSP clang-r416183b..."
+            rm -rf "$AOSP_CLANG_DIR"
+            mkdir -p "$AOSP_CLANG_DIR"
+            TMP_TAR="$(mktemp /tmp/clang-r416183b.XXXXXX.tar.gz)"
+            trap 'rm -f "$TMP_TAR"' EXIT
+            if curl -fsSL --retry 3 --retry-delay 5 "$AOSP_CLANG_URL" -o "$TMP_TAR" && \
+               tar -xzf "$TMP_TAR" -C "$AOSP_CLANG_DIR" && \
+               [ -x "$AOSP_CLANG_DIR/bin/clang" ] && [ -x "$AOSP_CLANG_DIR/bin/ld.lld" ]; then
+              echo "Official AOSP clang-r416183b extracted."
+            else
+              echo "AOSP tarball unavailable; installing system clang/llvm/lld fallback..."
+              rm -rf "$AOSP_CLANG_DIR"
+              mkdir -p "$AOSP_CLANG_DIR/bin"
+              sudo apt-get update -qq
+              sudo apt-get install -y clang llvm lld
+              for tool in clang clang++ ld.lld llvm-ar llvm-nm llvm-objcopy llvm-objdump llvm-readelf llvm-strip; do
+                if TOOL_PATH="$(command -v "$tool" 2>/dev/null)"; then
+                  ln -sf "$TOOL_PATH" "$AOSP_CLANG_DIR/bin/$tool"
+                fi
+              done
+            fi
           fi
+          [ -x "$AOSP_CLANG_DIR/bin/clang" ] && [ -x "$AOSP_CLANG_DIR/bin/ld.lld" ]
+          "$AOSP_CLANG_DIR/bin/clang" --version
+          "$AOSP_CLANG_DIR/bin/ld.lld" --version
 
       - name: Download ruan defconfig
         uses: actions/download-artifact@v4
         with:
           name: ruan-config-${{ github.run_id }}
-          path: /tmp/ruan-config-download
+          path: out-ruan66.android17
 
-      - name: Copy defconfig to build directory
+      - name: Verify ruan defconfig
         run: |
-          mkdir -p out-ruan66.android17
-          cp /tmp/ruan-config-download/ruan-config-${{ github.run_id }}/.config out-ruan66.android17/.config
-          ls -la out-ruan66.android17/.config
+          set -euo pipefail
+          if [ ! -f out-ruan66.android17/.config ]; then
+            found_cfg=$(find out-ruan66.android17 -name ".config" -print -quit)
+            if [ -n "$found_cfg" ]; then
+              mv "$found_cfg" out-ruan66.android17/.config
+            else
+              echo "ERROR: .config not found after downloading ruan-config"
+              exit 1
+            fi
+          fi
+          ls -lh out-ruan66.android17/.config
 
-      - name: Build modules ${{ matrix.category }} for ruan android17
+      - name: Build modules for ruan android17
         run: |
           set -eo pipefail
           export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
           export PATH="$CLANG_DIR/bin:$PATH"
           export CROSS_COMPILE=aarch64-linux-gnu-
           export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-          export HOSTCFLAGS=""
-          export HOSTLDFLAGS=""
 
-          set -x
-          if [ "${{ matrix.category }}" = "all" ]; then
-            make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-              CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-              -j1 V=1 modules 2>&1 | tee build-ruan-modules-${{ matrix.category }}.log || {
-              echo "=== BUILD ERROR TAIL ==="
-              tail -80 build-ruan-modules-${{ matrix.category }}.log
-              exit 1
-            }
-          else
-            make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-              CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-              -j1 V=1 ${{ matrix.category }} 2>&1 | tee build-ruan-modules-${{ matrix.category }}.log || {
-              echo "=== BUILD ERROR TAIL ==="
-              tail -80 build-ruan-modules-${{ matrix.category }}.log
-              exit 1
-            }
-          fi
+          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            olddefconfig
 
-      - name: Upload ruan modules ${{ matrix.category }} build log
+          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            -j"$(nproc)" modules 2>&1 | tee build-ruan-modules.log || {
+            echo "=== BUILD ERROR TAIL ==="
+            tail -80 build-ruan-modules.log
+            exit 1
+          }
+
+      - name: Upload ruan modules build log
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ruan-modules-${{ matrix.category }}-log-${{ github.run_id }}
-          path: build-ruan-modules-${{ matrix.category }}.log
+          name: ruan-modules-log-${{ github.run_id }}
+          path: build-ruan-modules.log
           retention-days: 14
 
-      - name: Package ruan modules ${{ matrix.category }} output
+      - name: Package ruan modules output
         run: |
-          mkdir -p ruan-modules-${{ matrix.category }}-out
-          find out-ruan66.android17 -name "*.ko" -exec cp --parents {} ruan-modules-${{ matrix.category }}-out/ \;
-          cp out-ruan66.android17/include/config/kernel.release ruan-modules-${{ matrix.category }}-out/
+          set -euo pipefail
+          mkdir -p ruan-modules-out/include/config
+          find out-ruan66.android17 -name "*.ko" -exec cp --parents {} ruan-modules-out/ \;
+          cp out-ruan66.android17/include/config/kernel.release ruan-modules-out/include/config/
+          echo "Modules packaged: $(find ruan-modules-out -name '*.ko' | wc -l)"
 
-      - name: Upload ruan modules ${{ matrix.category }} artifact
+      - name: Upload ruan modules artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ruan-modules-${{ matrix.category }}-${{ github.run_id }}
-          path: ruan-modules-${{ matrix.category }}-out/
+          name: ruan-modules-${{ github.run_id }}
+          path: ruan-modules-out/
+          if-no-files-found: error
           retention-days: 14
 
   ruan-dtbs:
@@ -653,12 +442,6 @@ jobs:
       (github.event.inputs.device == 'all' || github.event.inputs.device == 'ruan')
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        type:
-          - qcom
-          - other
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -670,80 +453,106 @@ jobs:
           path: /home/runner/clyra-tools/aosp-clang
           key: aosp-clang-r416183b-v1
 
-      - name: Setup AOSP Clang toolchain (fallback if cache miss)
-        if: steps.clang-cache.outputs.cache-hint != 'true'
+      - name: Ensure AOSP Clang toolchain
         run: |
           set -euo pipefail
-          mkdir -p "$HOME/clyra-tools"
           AOSP_CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          echo "Using system Clang toolchain (installed by dependency step)..."
-          CLANG_BIN=$(command -v clang)
-          CLANG_VER=$("$CLANG_BIN" --version | head -1 | awk '{print $NF}')
-          echo "System clang version: $CLANG_VER"
-
-          mkdir -p "$AOSP_CLANG_DIR/bin"
-          ln -sf "$CLANG_BIN" "$AOSP_CLANG_DIR/bin/clang"
-          ln -sf "$(command -v clang++)" "$AOSP_CLANG_DIR/bin/clang++"
-          ln -sf "$(command -v ld.lld)" "$AOSP_CLANG_DIR/bin/ld.lld" 2>/dev/null || true
-          ln -sf "$(command -v llvm-ar)" "$AOSP_CLANG_DIR/bin/llvm-ar" 2>/dev/null || true
-          ln -sf "$(command -v llvm-nm)" "$AOSP_CLANG_DIR/bin/llvm-nm" 2>/dev/null || true
-          ln -sf "$(command -v llvm-objcopy)" "$AOSP_CLANG_DIR/bin/llvm-objcopy" 2>/dev/null || true
-          ln -sf "$(command -v llvm-objdump)" "$AOSP_CLANG_DIR/bin/llvm-objdump" 2>/dev/null || true
-          ln -sf "$(command -v llvm-readelf)" "$AOSP_CLANG_DIR/bin/llvm-readelf" 2>/dev/null || true
-          ln -sf "$(command -v llvm-strip)" "$AOSP_CLANG_DIR/bin/llvm-strip" 2>/dev/null || true
-          if [ -x "$AOSP_CLANG_DIR/bin/clang" ]; then
-            echo "clang-dir=$AOSP_CLANG_DIR" >> $GITHUB_OUTPUT
-            "$AOSP_CLANG_DIR/bin/clang" --version
+          AOSP_CLANG_URL="https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/tags/android-12.1.0_r27/clang-r416183b.tar.gz"
+          if [ -x "$AOSP_CLANG_DIR/bin/clang" ] && [ -x "$AOSP_CLANG_DIR/bin/ld.lld" ]; then
+            echo "AOSP Clang toolchain ready: $AOSP_CLANG_DIR"
           else
-            echo "ERROR: Failed to initialize Clang toolchain."
-            exit 1
+            echo "Acquiring AOSP clang-r416183b..."
+            rm -rf "$AOSP_CLANG_DIR"
+            mkdir -p "$AOSP_CLANG_DIR"
+            TMP_TAR="$(mktemp /tmp/clang-r416183b.XXXXXX.tar.gz)"
+            trap 'rm -f "$TMP_TAR"' EXIT
+            if curl -fsSL --retry 3 --retry-delay 5 "$AOSP_CLANG_URL" -o "$TMP_TAR" && \
+               tar -xzf "$TMP_TAR" -C "$AOSP_CLANG_DIR" && \
+               [ -x "$AOSP_CLANG_DIR/bin/clang" ] && [ -x "$AOSP_CLANG_DIR/bin/ld.lld" ]; then
+              echo "Official AOSP clang-r416183b extracted."
+            else
+              echo "AOSP tarball unavailable; installing system clang/llvm/lld fallback..."
+              rm -rf "$AOSP_CLANG_DIR"
+              mkdir -p "$AOSP_CLANG_DIR/bin"
+              sudo apt-get update -qq
+              sudo apt-get install -y clang llvm lld
+              for tool in clang clang++ ld.lld llvm-ar llvm-nm llvm-objcopy llvm-objdump llvm-readelf llvm-strip; do
+                if TOOL_PATH="$(command -v "$tool" 2>/dev/null)"; then
+                  ln -sf "$TOOL_PATH" "$AOSP_CLANG_DIR/bin/$tool"
+                fi
+              done
+            fi
           fi
+          [ -x "$AOSP_CLANG_DIR/bin/clang" ] && [ -x "$AOSP_CLANG_DIR/bin/ld.lld" ]
+          "$AOSP_CLANG_DIR/bin/clang" --version
+          "$AOSP_CLANG_DIR/bin/ld.lld" --version
 
       - name: Download ruan defconfig
         uses: actions/download-artifact@v4
         with:
           name: ruan-config-${{ github.run_id }}
-          path: /tmp/ruan-config-download
+          path: out-ruan66.android17
 
-      - name: Copy defconfig to build directory
-        run: |
-          mkdir -p out-ruan66.android17
-          cp /tmp/ruan-config-download/ruan-config-${{ github.run_id }}/.config out-ruan66.android17/.config
-          ls -la out-ruan66.android17/.config
-
-      - name: Build ${{ matrix.type }} DTBs for ruan android17
+      - name: Verify ruan defconfig
         run: |
           set -euo pipefail
+          if [ ! -f out-ruan66.android17/.config ]; then
+            found_cfg=$(find out-ruan66.android17 -name ".config" -print -quit)
+            if [ -n "$found_cfg" ]; then
+              mv "$found_cfg" out-ruan66.android17/.config
+            else
+              echo "ERROR: .config not found after downloading ruan-config"
+              exit 1
+            fi
+          fi
+          ls -lh out-ruan66.android17/.config
+
+      - name: Build DTBs for ruan android17
+        run: |
+          set -eo pipefail
           export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
           export PATH="$CLANG_DIR/bin:$PATH"
           export CROSS_COMPILE=aarch64-linux-gnu-
           export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-          export HOSTCFLAGS=""
-          export HOSTLDFLAGS=""
 
-          set -x
           make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            -j"$(nproc)" dtbs 2>&1 | tee build-ruan-dtbs-${{ matrix.type }}.log || {
+            olddefconfig
+
+          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            -j"$(nproc)" dtbs 2>&1 | tee build-ruan-dtbs.log || {
             echo "=== BUILD ERROR TAIL ==="
-            tail -80 build-ruan-dtbs-${{ matrix.type }}.log
+            tail -80 build-ruan-dtbs.log
             exit 1
           }
 
-      - name: Package ${{ matrix.type }} DTBs output
-        run: |
-          mkdir -p ruan-dtbs-${{ matrix.type }}-out/arch/arm64/boot/dts/vendor/qcom
-          find out-ruan66.android17/arch/arm64/boot/dts/vendor/qcom/ -name "*.dtb" -exec cp -f {} ruan-dtbs-${{ matrix.type }}-out/arch/arm64/boot/dts/vendor/qcom/ \; 2>/dev/null || true
-
-      - name: Upload ruan ${{ matrix.type }} DTBs artifact
+      - name: Upload ruan DTBs build log
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ruan-dtbs-${{ matrix.type }}-${{ github.run_id }}
-          path: ruan-dtbs-${{ matrix.type }}-out/
+          name: ruan-dtbs-log-${{ github.run_id }}
+          path: build-ruan-dtbs.log
+          retention-days: 14
+
+      - name: Package DTBs output
+        run: |
+          set -euo pipefail
+          mkdir -p ruan-dtbs-out/arch/arm64/boot/dts/vendor/qcom
+          if [ -d out-ruan66.android17/arch/arm64/boot/dts/vendor/qcom ]; then
+            find out-ruan66.android17/arch/arm64/boot/dts/vendor/qcom/ -name "*.dtb" -exec cp -f {} ruan-dtbs-out/arch/arm64/boot/dts/vendor/qcom/ \;
+          fi
+          echo "DTBs packaged: $(find ruan-dtbs-out -name '*.dtb' | wc -l)"
+
+      - name: Upload ruan DTBs artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ruan-dtbs-${{ github.run_id }}
+          path: ruan-dtbs-out/
           retention-days: 14
 
   # ============================================================================
-  # SECTION 3: DIZI DIVISION (matrix split)
+  # SECTION 3: DIZI DIVISION
   # ============================================================================
 
   dizi-defconfig:
@@ -765,163 +574,82 @@ jobs:
           path: /home/runner/clyra-tools/aosp-clang
           key: aosp-clang-r416183b-v1
 
-      - name: Setup AOSP Clang toolchain (fallback if cache miss)
-        if: steps.clang-cache.outputs.cache-hint != 'true'
+      - name: Ensure AOSP Clang toolchain
         run: |
           set -euo pipefail
-          mkdir -p "$HOME/clyra-tools"
           AOSP_CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          echo "Using system Clang toolchain (installed by dependency step)..."
-          CLANG_BIN=$(command -v clang)
-          CLANG_VER=$("$CLANG_BIN" --version | head -1 | awk '{print $NF}')
-          echo "System clang version: $CLANG_VER"
-
-          mkdir -p "$AOSP_CLANG_DIR/bin"
-          ln -sf "$CLANG_BIN" "$AOSP_CLANG_DIR/bin/clang"
-          ln -sf "$(command -v clang++)" "$AOSP_CLANG_DIR/bin/clang++"
-          ln -sf "$(command -v ld.lld)" "$AOSP_CLANG_DIR/bin/ld.lld" 2>/dev/null || true
-          ln -sf "$(command -v llvm-ar)" "$AOSP_CLANG_DIR/bin/llvm-ar" 2>/dev/null || true
-          ln -sf "$(command -v llvm-nm)" "$AOSP_CLANG_DIR/bin/llvm-nm" 2>/dev/null || true
-          ln -sf "$(command -v llvm-objcopy)" "$AOSP_CLANG_DIR/bin/llvm-objcopy" 2>/dev/null || true
-          ln -sf "$(command -v llvm-objdump)" "$AOSP_CLANG_DIR/bin/llvm-objdump" 2>/dev/null || true
-          ln -sf "$(command -v llvm-readelf)" "$AOSP_CLANG_DIR/bin/llvm-readelf" 2>/dev/null || true
-          ln -sf "$(command -v llvm-strip)" "$AOSP_CLANG_DIR/bin/llvm-strip" 2>/dev/null || true
-          if [ -x "$AOSP_CLANG_DIR/bin/clang" ]; then
-            echo "clang-dir=$AOSP_CLANG_DIR" >> $GITHUB_OUTPUT
-            "$AOSP_CLANG_DIR/bin/clang" --version
+          AOSP_CLANG_URL="https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/tags/android-12.1.0_r27/clang-r416183b.tar.gz"
+          if [ -x "$AOSP_CLANG_DIR/bin/clang" ] && [ -x "$AOSP_CLANG_DIR/bin/ld.lld" ]; then
+            echo "AOSP Clang toolchain ready: $AOSP_CLANG_DIR"
           else
-            echo "ERROR: Failed to initialize Clang toolchain."
-            exit 1
+            echo "Acquiring AOSP clang-r416183b..."
+            rm -rf "$AOSP_CLANG_DIR"
+            mkdir -p "$AOSP_CLANG_DIR"
+            TMP_TAR="$(mktemp /tmp/clang-r416183b.XXXXXX.tar.gz)"
+            trap 'rm -f "$TMP_TAR"' EXIT
+            if curl -fsSL --retry 3 --retry-delay 5 "$AOSP_CLANG_URL" -o "$TMP_TAR" && \
+               tar -xzf "$TMP_TAR" -C "$AOSP_CLANG_DIR" && \
+               [ -x "$AOSP_CLANG_DIR/bin/clang" ] && [ -x "$AOSP_CLANG_DIR/bin/ld.lld" ]; then
+              echo "Official AOSP clang-r416183b extracted."
+            else
+              echo "AOSP tarball unavailable; installing system clang/llvm/lld fallback..."
+              rm -rf "$AOSP_CLANG_DIR"
+              mkdir -p "$AOSP_CLANG_DIR/bin"
+              sudo apt-get update -qq
+              sudo apt-get install -y clang llvm lld
+              for tool in clang clang++ ld.lld llvm-ar llvm-nm llvm-objcopy llvm-objdump llvm-readelf llvm-strip; do
+                if TOOL_PATH="$(command -v "$tool" 2>/dev/null)"; then
+                  ln -sf "$TOOL_PATH" "$AOSP_CLANG_DIR/bin/$tool"
+                fi
+              done
+            fi
           fi
+          [ -x "$AOSP_CLANG_DIR/bin/clang" ] && [ -x "$AOSP_CLANG_DIR/bin/ld.lld" ]
+          "$AOSP_CLANG_DIR/bin/clang" --version
+          "$AOSP_CLANG_DIR/bin/ld.lld" --version
 
-      - name: Run defconfig for dizi android17
+      - name: Run defconfig and olddefconfig for dizi android17
         run: |
-          set -euo pipefail
+          set -eo pipefail
           export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
           export PATH="$CLANG_DIR/bin:$PATH"
           export CROSS_COMPILE=aarch64-linux-gnu-
           export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-          export HOSTCC=clang
-          export HOSTCXX=clang++
 
-          echo "=== Clang info ==="
-          "$CLANG_DIR/bin/clang" --version
-          echo "=== HOSTCC ==="
-          command -v clang
-          echo "=== Make defconfig ==="
-          set +e
-          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 \
+          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            gki_defconfig vendor/parrot_GKI.config vendor/dizi_GKI.config vendor/dizi_android17.config vendor/debugfs.config > /tmp/dizi-defconfig.log 2>&1
-          MAKE_RC=$?
-          cat /tmp/dizi-defconfig.log
-          exit $MAKE_RC
+            gki_defconfig vendor/parrot_GKI.config vendor/dizi_GKI.config vendor/dizi_android17.config vendor/debugfs.config \
+            2>&1 | tee /tmp/dizi-defconfig.log
+
+          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            olddefconfig 2>&1 | tee -a /tmp/dizi-defconfig.log
 
       - name: Upload dizi defconfig debug log
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: dizi-defconfig-debug-${{ github.run_id }}
+          name: dizi-defconfig-log-${{ github.run_id }}
           path: /tmp/dizi-defconfig.log
           retention-days: 14
-
-      - name: Run olddefconfig for dizi android17
-        run: |
-          set -euo pipefail
-          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          export PATH="$CLANG_DIR/bin:$PATH"
-          export CROSS_COMPILE=aarch64-linux-gnu-
-          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-          export HOSTCC=clang
-          export HOSTCXX=clang++
-
-          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            olddefconfig
 
       - name: Upload dizi defconfig artifact
         uses: actions/upload-artifact@v4
         with:
           name: dizi-config-${{ github.run_id }}
           path: out-dizi66.android17/.config
+          include-hidden-files: true
+          if-no-files-found: error
           retention-days: 14
 
-  dizi-subdir-build:
-    name: "DIZI: Build ${{ matrix.subdir }} (android17)"
+  dizi-image:
+    name: "DIZI: Image (android17)"
     needs: [dizi-defconfig]
     if: >-
       github.event_name == 'workflow_dispatch' &&
       (github.event.inputs.device == 'all' || github.event.inputs.device == 'dizi')
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        subdir:
-          - kernel/bpf
-          - kernel/cgroup
-          - kernel/debug
-          - kernel/entry
-          - kernel/events
-          - kernel/irq
-          - kernel/locking
-          - kernel/module
-          - kernel/power
-          - kernel/printk
-          - kernel/rcu
-          - kernel/sched
-          - kernel/time
-          - kernel/trace
-          - mm/kasan
-          - mm/kfence
-          - mm/kmsan
-          - net/core
-          - net/ipv4
-          - net/ipv6
-          - net/netfilter
-          - net/wireless
-          - net/sched
-          - net/bridge
-          - net/unix
-          - net/can
-          - net/bluetooth
-          - fs/9p
-          - fs/btrfs
-          - fs/cachefiles
-          - fs/ceph
-          - fs/configfs
-          - fs/cramfs
-          - fs/debugfs
-          - fs/devpts
-          - fs/dlm
-          - fs/ecryptfs
-          - crypto/asymmetric_keys
-          - crypto/async_tx
-          - drivers/base/firmware_loader
-          - drivers/base/power
-          - drivers/base/regmap
-          - drivers/base/test
-          - drivers/net/appletalk
-          - drivers/net/bonding
-          - drivers/net/can
-          - drivers/net/dsa
-          - drivers/net/ethernet
-          - drivers/net/fddi
-          - drivers/net/hamradio
-          - drivers/net/hyperv
-          - drivers/char/agp
-          - drivers/char/hw_random
-          - drivers/char/ipmi
-          - drivers/char/mwave
-          - drivers/char/tpm
-          - drivers/char/xilinx_hwicap
-          - drivers/char/xillybus
-          - arch/arm64/boot
-          - arch/arm64/configs
-          - arch/arm64/crypto
-          - arch/arm64/geniezone
-          - arch/arm64/gunyah
-          - arch/arm64/hyperv
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -933,210 +661,77 @@ jobs:
           path: /home/runner/clyra-tools/aosp-clang
           key: aosp-clang-r416183b-v1
 
-      - name: Setup AOSP Clang toolchain (fallback if cache miss)
-        if: steps.clang-cache.outputs.cache-hint != 'true'
+      - name: Ensure AOSP Clang toolchain
         run: |
           set -euo pipefail
-          mkdir -p "$HOME/clyra-tools"
           AOSP_CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          echo "Using system Clang toolchain (installed by dependency step)..."
-          CLANG_BIN=$(command -v clang)
-          CLANG_VER=$("$CLANG_BIN" --version | head -1 | awk '{print $NF}')
-          echo "System clang version: $CLANG_VER"
-
-          mkdir -p "$AOSP_CLANG_DIR/bin"
-          ln -sf "$CLANG_BIN" "$AOSP_CLANG_DIR/bin/clang"
-          ln -sf "$(command -v clang++)" "$AOSP_CLANG_DIR/bin/clang++"
-          ln -sf "$(command -v ld.lld)" "$AOSP_CLANG_DIR/bin/ld.lld" 2>/dev/null || true
-          ln -sf "$(command -v llvm-ar)" "$AOSP_CLANG_DIR/bin/llvm-ar" 2>/dev/null || true
-          ln -sf "$(command -v llvm-nm)" "$AOSP_CLANG_DIR/bin/llvm-nm" 2>/dev/null || true
-          ln -sf "$(command -v llvm-objcopy)" "$AOSP_CLANG_DIR/bin/llvm-objcopy" 2>/dev/null || true
-          ln -sf "$(command -v llvm-objdump)" "$AOSP_CLANG_DIR/bin/llvm-objdump" 2>/dev/null || true
-          ln -sf "$(command -v llvm-readelf)" "$AOSP_CLANG_DIR/bin/llvm-readelf" 2>/dev/null || true
-          ln -sf "$(command -v llvm-strip)" "$AOSP_CLANG_DIR/bin/llvm-strip" 2>/dev/null || true
-          if [ -x "$AOSP_CLANG_DIR/bin/clang" ]; then
-            echo "clang-dir=$AOSP_CLANG_DIR" >> $GITHUB_OUTPUT
-            "$AOSP_CLANG_DIR/bin/clang" --version
+          AOSP_CLANG_URL="https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/tags/android-12.1.0_r27/clang-r416183b.tar.gz"
+          if [ -x "$AOSP_CLANG_DIR/bin/clang" ] && [ -x "$AOSP_CLANG_DIR/bin/ld.lld" ]; then
+            echo "AOSP Clang toolchain ready: $AOSP_CLANG_DIR"
           else
-            echo "ERROR: Failed to initialize Clang toolchain."
-            exit 1
+            echo "Acquiring AOSP clang-r416183b..."
+            rm -rf "$AOSP_CLANG_DIR"
+            mkdir -p "$AOSP_CLANG_DIR"
+            TMP_TAR="$(mktemp /tmp/clang-r416183b.XXXXXX.tar.gz)"
+            trap 'rm -f "$TMP_TAR"' EXIT
+            if curl -fsSL --retry 3 --retry-delay 5 "$AOSP_CLANG_URL" -o "$TMP_TAR" && \
+               tar -xzf "$TMP_TAR" -C "$AOSP_CLANG_DIR" && \
+               [ -x "$AOSP_CLANG_DIR/bin/clang" ] && [ -x "$AOSP_CLANG_DIR/bin/ld.lld" ]; then
+              echo "Official AOSP clang-r416183b extracted."
+            else
+              echo "AOSP tarball unavailable; installing system clang/llvm/lld fallback..."
+              rm -rf "$AOSP_CLANG_DIR"
+              mkdir -p "$AOSP_CLANG_DIR/bin"
+              sudo apt-get update -qq
+              sudo apt-get install -y clang llvm lld
+              for tool in clang clang++ ld.lld llvm-ar llvm-nm llvm-objcopy llvm-objdump llvm-readelf llvm-strip; do
+                if TOOL_PATH="$(command -v "$tool" 2>/dev/null)"; then
+                  ln -sf "$TOOL_PATH" "$AOSP_CLANG_DIR/bin/$tool"
+                fi
+              done
+            fi
           fi
+          [ -x "$AOSP_CLANG_DIR/bin/clang" ] && [ -x "$AOSP_CLANG_DIR/bin/ld.lld" ]
+          "$AOSP_CLANG_DIR/bin/clang" --version
+          "$AOSP_CLANG_DIR/bin/ld.lld" --version
 
       - name: Download dizi defconfig
         uses: actions/download-artifact@v4
         with:
           name: dizi-config-${{ github.run_id }}
-          path: /tmp/dizi-config-download
+          path: out-dizi66.android17
 
-      - name: Copy defconfig to build directory
-        run: |
-          mkdir -p out-dizi66.android17
-          cp /tmp/dizi-config-download/dizi-config-${{ github.run_id }}/.config out-dizi66.android17/.config
-          ls -la out-dizi66.android17/.config
-
-      - name: Run olddefconfig for dizi android17
+      - name: Verify dizi defconfig
         run: |
           set -euo pipefail
-          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          export PATH="$CLANG_DIR/bin:$PATH"
-          export CROSS_COMPILE=aarch64-linux-gnu-
-          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-          export HOSTCFLAGS=""
-          export HOSTLDFLAGS=""
-
-          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            olddefconfig
-
-      - name: Build ${{ matrix.subdir }} for dizi android17
-        run: |
-          set -euo pipefail
-          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          export PATH="$CLANG_DIR/bin:$PATH"
-          export CROSS_COMPILE=aarch64-linux-gnu-
-          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-          export HOSTCFLAGS=""
-          export HOSTLDFLAGS=""
-
-          set -x
-          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            ${{ matrix.subdir }} 2>&1 | tee build-dizi-${{ matrix.subdir }}.log || {
-            echo "=== BUILD ERROR TAIL ==="
-            tail -80 build-dizi-${{ matrix.subdir }}.log
-            exit 1
-          }
-
-      - name: Upload dizi ${{ matrix.subdir }} build log
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: dizi-build-${{ matrix.subdir }}-log-${{ github.run_id }}
-          path: build-dizi-${{ matrix.subdir }}.log
-          retention-days: 14
-
-      - name: Collect dizi ${{ matrix.subdir }} objects
-        run: |
-          mkdir -p dizi-objs-${{ matrix.subdir }}
-          find out-dizi66.android17/${{ matrix.subdir }} -name "*.o" -print0 2>/dev/null | xargs -0 -I{} cp --parents {} dizi-objs-${{ matrix.subdir }}/ 2>/dev/null || true
-          echo "Objects collected:"
-          find dizi-objs-${{ matrix.subdir }} -name "*.o" 2>/dev/null | wc -l
-
-      - name: Upload dizi ${{ matrix.subdir }} objects
-        uses: actions/upload-artifact@v4
-        with:
-          name: dizi-objs-${{ matrix.subdir }}-${{ github.run_id }}
-          path: dizi-objs-${{ matrix.subdir }}/
-          retention-days: 14
-
-  dizi-image-link:
-    name: "DIZI: Image Link (android17)"
-    needs:
-      - dizi-subdir-build
-    if: >-
-      github.event_name == 'workflow_dispatch' &&
-      (github.event.inputs.device == 'all' || github.event.inputs.device == 'dizi')
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Restore AOSP Clang toolchain
-        uses: actions/cache/restore@v4
-        id: clang-cache
-        with:
-          path: /home/runner/clyra-tools/aosp-clang
-          key: aosp-clang-r416183b-v1
-
-      - name: Setup AOSP Clang toolchain (fallback if cache miss)
-        if: steps.clang-cache.outputs.cache-hint != 'true'
-        run: |
-          set -euo pipefail
-          mkdir -p "$HOME/clyra-tools"
-          AOSP_CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          echo "Using system Clang toolchain (installed by dependency step)..."
-          CLANG_BIN=$(command -v clang)
-          CLANG_VER=$("$CLANG_BIN" --version | head -1 | awk '{print $NF}')
-          echo "System clang version: $CLANG_VER"
-
-          mkdir -p "$AOSP_CLANG_DIR/bin"
-          ln -sf "$CLANG_BIN" "$AOSP_CLANG_DIR/bin/clang"
-          ln -sf "$(command -v clang++)" "$AOSP_CLANG_DIR/bin/clang++"
-          ln -sf "$(command -v ld.lld)" "$AOSP_CLANG_DIR/bin/ld.lld" 2>/dev/null || true
-          ln -sf "$(command -v llvm-ar)" "$AOSP_CLANG_DIR/bin/llvm-ar" 2>/dev/null || true
-          ln -sf "$(command -v llvm-nm)" "$AOSP_CLANG_DIR/bin/llvm-nm" 2>/dev/null || true
-          ln -sf "$(command -v llvm-objcopy)" "$AOSP_CLANG_DIR/bin/llvm-objcopy" 2>/dev/null || true
-          ln -sf "$(command -v llvm-objdump)" "$AOSP_CLANG_DIR/bin/llvm-objdump" 2>/dev/null || true
-          ln -sf "$(command -v llvm-readelf)" "$AOSP_CLANG_DIR/bin/llvm-readelf" 2>/dev/null || true
-          ln -sf "$(command -v llvm-strip)" "$AOSP_CLANG_DIR/bin/llvm-strip" 2>/dev/null || true
-          if [ -x "$AOSP_CLANG_DIR/bin/clang" ]; then
-            echo "clang-dir=$AOSP_CLANG_DIR" >> $GITHUB_OUTPUT
-            "$AOSP_CLANG_DIR/bin/clang" --version
-          else
-            echo "ERROR: Failed to initialize Clang toolchain."
-            exit 1
+          if [ ! -f out-dizi66.android17/.config ]; then
+            found_cfg=$(find out-dizi66.android17 -name ".config" -print -quit)
+            if [ -n "$found_cfg" ]; then
+              mv "$found_cfg" out-dizi66.android17/.config
+            else
+              echo "ERROR: .config not found after downloading dizi-config"
+              exit 1
+            fi
           fi
+          ls -lh out-dizi66.android17/.config
 
-      - name: Download dizi defconfig
-        uses: actions/download-artifact@v4
-        with:
-          name: dizi-config-${{ github.run_id }}
-          path: /tmp/dizi-config-download2
-
-      - name: Copy defconfig to build directory
+      - name: Build Image for dizi android17
         run: |
-          mkdir -p out-dizi66.android17
-          cp /tmp/dizi-config-download2/dizi-config-${{ github.run_id }}/.config out-dizi66.android17/.config
-
-      - name: Download all dizi subdir build objects
-        uses: actions/download-artifact@v4
-        with:
-          path: /tmp/dizi-objs-download
-
-      - name: Place all dizi objects into build directory
-        run: |
-          set -euo pipefail
-          # Download-artifact@v4 creates subdirectories per artifact name
-          find /tmp/dizi-objs-download -name "*.o" -print0 | while IFS= read -r -d '' obj; do
-            rel="${obj#/tmp/dizi-objs-download/}"
-            artifact_prefix=$(echo "$rel" | cut -d/ -f1)
-            true_rel="${rel#$artifact_prefix/}"
-            mkdir -p "out-dizi66.android17/$(dirname "$true_rel")"
-            cp -f "$obj" "out-dizi66.android17/$true_rel"
-          done
-          echo "Total objects in build directory:"
-          find out-dizi66.android17 -name "*.o" | wc -l
-
-      - name: Run olddefconfig for dizi android17
-        run: |
-          set -euo pipefail
+          set -eo pipefail
           export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
           export PATH="$CLANG_DIR/bin:$PATH"
           export CROSS_COMPILE=aarch64-linux-gnu-
           export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-          export HOSTCFLAGS=""
-          export HOSTLDFLAGS=""
 
           make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
             olddefconfig
 
-      - name: Link dizi Image android17
-        run: |
-          set -x
-          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          export PATH="$CLANG_DIR/bin:$PATH"
-          export CROSS_COMPILE=aarch64-linux-gnu-
-          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-          export HOSTCFLAGS=""
-          export HOSTLDFLAGS=""
-
           make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            -j"$(nproc)" Image 2>&1 | tee build-dizi-image-link.log || {
+            -j"$(nproc)" Image 2>&1 | tee build-dizi-image.log || {
             echo "=== BUILD ERROR TAIL ==="
-            tail -80 build-dizi-image-link.log
+            tail -80 build-dizi-image.log
             exit 1
           }
 
@@ -1144,12 +739,13 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: dizi-image-link-log-${{ github.run_id }}
-          path: build-dizi-image-link.log
+          name: dizi-image-build-log-${{ github.run_id }}
+          path: build-dizi-image.log
           retention-days: 14
 
       - name: Package dizi Image output
         run: |
+          set -euo pipefail
           mkdir -p dizi-image-out/arch/arm64/boot dizi-image-out/include/config
           cp out-dizi66.android17/arch/arm64/boot/Image dizi-image-out/arch/arm64/boot/
           cp out-dizi66.android17/include/config/kernel.release dizi-image-out/include/config/
@@ -1159,6 +755,7 @@ jobs:
         with:
           name: dizi-image-${{ github.run_id }}
           path: dizi-image-out/
+          if-no-files-found: error
           retention-days: 14
 
   dizi-modules:
@@ -1168,15 +765,7 @@ jobs:
       github.event_name == 'workflow_dispatch' &&
       (github.event.inputs.device == 'all' || github.event.inputs.device == 'dizi')
     runs-on: ubuntu-latest
-    timeout-minutes: 50
-    strategy:
-      fail-fast: false
-      matrix:
-        category:
-          - core
-          - net
-          - drivers
-          - all
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -1188,95 +777,102 @@ jobs:
           path: /home/runner/clyra-tools/aosp-clang
           key: aosp-clang-r416183b-v1
 
-      - name: Setup AOSP Clang toolchain (fallback if cache miss)
-        if: steps.clang-cache.outputs.cache-hint != 'true'
+      - name: Ensure AOSP Clang toolchain
         run: |
           set -euo pipefail
-          mkdir -p "$HOME/clyra-tools"
           AOSP_CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          echo "Using system Clang toolchain (installed by dependency step)..."
-          CLANG_BIN=$(command -v clang)
-          CLANG_VER=$("$CLANG_BIN" --version | head -1 | awk '{print $NF}')
-          echo "System clang version: $CLANG_VER"
-
-          mkdir -p "$AOSP_CLANG_DIR/bin"
-          ln -sf "$CLANG_BIN" "$AOSP_CLANG_DIR/bin/clang"
-          ln -sf "$(command -v clang++)" "$AOSP_CLANG_DIR/bin/clang++"
-          ln -sf "$(command -v ld.lld)" "$AOSP_CLANG_DIR/bin/ld.lld" 2>/dev/null || true
-          ln -sf "$(command -v llvm-ar)" "$AOSP_CLANG_DIR/bin/llvm-ar" 2>/dev/null || true
-          ln -sf "$(command -v llvm-nm)" "$AOSP_CLANG_DIR/bin/llvm-nm" 2>/dev/null || true
-          ln -sf "$(command -v llvm-objcopy)" "$AOSP_CLANG_DIR/bin/llvm-objcopy" 2>/dev/null || true
-          ln -sf "$(command -v llvm-objdump)" "$AOSP_CLANG_DIR/bin/llvm-objdump" 2>/dev/null || true
-          ln -sf "$(command -v llvm-readelf)" "$AOSP_CLANG_DIR/bin/llvm-readelf" 2>/dev/null || true
-          ln -sf "$(command -v llvm-strip)" "$AOSP_CLANG_DIR/bin/llvm-strip" 2>/dev/null || true
-          if [ -x "$AOSP_CLANG_DIR/bin/clang" ]; then
-            echo "clang-dir=$AOSP_CLANG_DIR" >> $GITHUB_OUTPUT
-            "$AOSP_CLANG_DIR/bin/clang" --version
+          AOSP_CLANG_URL="https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/tags/android-12.1.0_r27/clang-r416183b.tar.gz"
+          if [ -x "$AOSP_CLANG_DIR/bin/clang" ] && [ -x "$AOSP_CLANG_DIR/bin/ld.lld" ]; then
+            echo "AOSP Clang toolchain ready: $AOSP_CLANG_DIR"
           else
-            echo "ERROR: Failed to initialize Clang toolchain."
-            exit 1
+            echo "Acquiring AOSP clang-r416183b..."
+            rm -rf "$AOSP_CLANG_DIR"
+            mkdir -p "$AOSP_CLANG_DIR"
+            TMP_TAR="$(mktemp /tmp/clang-r416183b.XXXXXX.tar.gz)"
+            trap 'rm -f "$TMP_TAR"' EXIT
+            if curl -fsSL --retry 3 --retry-delay 5 "$AOSP_CLANG_URL" -o "$TMP_TAR" && \
+               tar -xzf "$TMP_TAR" -C "$AOSP_CLANG_DIR" && \
+               [ -x "$AOSP_CLANG_DIR/bin/clang" ] && [ -x "$AOSP_CLANG_DIR/bin/ld.lld" ]; then
+              echo "Official AOSP clang-r416183b extracted."
+            else
+              echo "AOSP tarball unavailable; installing system clang/llvm/lld fallback..."
+              rm -rf "$AOSP_CLANG_DIR"
+              mkdir -p "$AOSP_CLANG_DIR/bin"
+              sudo apt-get update -qq
+              sudo apt-get install -y clang llvm lld
+              for tool in clang clang++ ld.lld llvm-ar llvm-nm llvm-objcopy llvm-objdump llvm-readelf llvm-strip; do
+                if TOOL_PATH="$(command -v "$tool" 2>/dev/null)"; then
+                  ln -sf "$TOOL_PATH" "$AOSP_CLANG_DIR/bin/$tool"
+                fi
+              done
+            fi
           fi
+          [ -x "$AOSP_CLANG_DIR/bin/clang" ] && [ -x "$AOSP_CLANG_DIR/bin/ld.lld" ]
+          "$AOSP_CLANG_DIR/bin/clang" --version
+          "$AOSP_CLANG_DIR/bin/ld.lld" --version
 
       - name: Download dizi defconfig
         uses: actions/download-artifact@v4
         with:
           name: dizi-config-${{ github.run_id }}
-          path: /tmp/dizi-config-download
+          path: out-dizi66.android17
 
-      - name: Copy defconfig to build directory
+      - name: Verify dizi defconfig
         run: |
-          mkdir -p out-dizi66.android17
-          cp /tmp/dizi-config-download/dizi-config-${{ github.run_id }}/.config out-dizi66.android17/.config
-          ls -la out-dizi66.android17/.config
+          set -euo pipefail
+          if [ ! -f out-dizi66.android17/.config ]; then
+            found_cfg=$(find out-dizi66.android17 -name ".config" -print -quit)
+            if [ -n "$found_cfg" ]; then
+              mv "$found_cfg" out-dizi66.android17/.config
+            else
+              echo "ERROR: .config not found after downloading dizi-config"
+              exit 1
+            fi
+          fi
+          ls -lh out-dizi66.android17/.config
 
-      - name: Build modules ${{ matrix.category }} for dizi android17
+      - name: Build modules for dizi android17
         run: |
           set -eo pipefail
           export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
           export PATH="$CLANG_DIR/bin:$PATH"
           export CROSS_COMPILE=aarch64-linux-gnu-
           export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-          export HOSTCFLAGS=""
-          export HOSTLDFLAGS=""
 
-          set -x
-          if [ "${{ matrix.category }}" = "all" ]; then
-            make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-              CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-              -j1 V=1 modules 2>&1 | tee build-dizi-modules-${{ matrix.category }}.log || {
-              echo "=== BUILD ERROR TAIL ==="
-              tail -80 build-dizi-modules-${{ matrix.category }}.log
-              exit 1
-            }
-          else
-            make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-              CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-              -j1 V=1 ${{ matrix.category }} 2>&1 | tee build-dizi-modules-${{ matrix.category }}.log || {
-              echo "=== BUILD ERROR TAIL ==="
-              tail -80 build-dizi-modules-${{ matrix.category }}.log
-              exit 1
-            }
-          fi
+          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            olddefconfig
 
-      - name: Upload dizi modules ${{ matrix.category }} build log
+          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            -j"$(nproc)" modules 2>&1 | tee build-dizi-modules.log || {
+            echo "=== BUILD ERROR TAIL ==="
+            tail -80 build-dizi-modules.log
+            exit 1
+          }
+
+      - name: Upload dizi modules build log
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: dizi-modules-${{ matrix.category }}-log-${{ github.run_id }}
-          path: build-dizi-modules-${{ matrix.category }}.log
+          name: dizi-modules-log-${{ github.run_id }}
+          path: build-dizi-modules.log
           retention-days: 14
 
-      - name: Package dizi modules ${{ matrix.category }} output
+      - name: Package dizi modules output
         run: |
-          mkdir -p dizi-modules-${{ matrix.category }}-out
-          find out-dizi66.android17 -name "*.ko" -exec cp --parents {} dizi-modules-${{ matrix.category }}-out/ \;
-          cp out-dizi66.android17/include/config/kernel.release dizi-modules-${{ matrix.category }}-out/
+          set -euo pipefail
+          mkdir -p dizi-modules-out/include/config
+          find out-dizi66.android17 -name "*.ko" -exec cp --parents {} dizi-modules-out/ \;
+          cp out-dizi66.android17/include/config/kernel.release dizi-modules-out/include/config/
+          echo "Modules packaged: $(find dizi-modules-out -name '*.ko' | wc -l)"
 
-      - name: Upload dizi modules ${{ matrix.category }} artifact
+      - name: Upload dizi modules artifact
         uses: actions/upload-artifact@v4
         with:
-          name: dizi-modules-${{ matrix.category }}-${{ github.run_id }}
-          path: dizi-modules-${{ matrix.category }}-out/
+          name: dizi-modules-${{ github.run_id }}
+          path: dizi-modules-out/
+          if-no-files-found: error
           retention-days: 14
 
   dizi-dtbs:
@@ -1287,12 +883,6 @@ jobs:
       (github.event.inputs.device == 'all' || github.event.inputs.device == 'dizi')
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        type:
-          - qcom
-          - other
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -1304,76 +894,102 @@ jobs:
           path: /home/runner/clyra-tools/aosp-clang
           key: aosp-clang-r416183b-v1
 
-      - name: Setup AOSP Clang toolchain (fallback if cache miss)
-        if: steps.clang-cache.outputs.cache-hint != 'true'
+      - name: Ensure AOSP Clang toolchain
         run: |
           set -euo pipefail
-          mkdir -p "$HOME/clyra-tools"
           AOSP_CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          echo "Using system Clang toolchain (installed by dependency step)..."
-          CLANG_BIN=$(command -v clang)
-          CLANG_VER=$("$CLANG_BIN" --version | head -1 | awk '{print $NF}')
-          echo "System clang version: $CLANG_VER"
-
-          mkdir -p "$AOSP_CLANG_DIR/bin"
-          ln -sf "$CLANG_BIN" "$AOSP_CLANG_DIR/bin/clang"
-          ln -sf "$(command -v clang++)" "$AOSP_CLANG_DIR/bin/clang++"
-          ln -sf "$(command -v ld.lld)" "$AOSP_CLANG_DIR/bin/ld.lld" 2>/dev/null || true
-          ln -sf "$(command -v llvm-ar)" "$AOSP_CLANG_DIR/bin/llvm-ar" 2>/dev/null || true
-          ln -sf "$(command -v llvm-nm)" "$AOSP_CLANG_DIR/bin/llvm-nm" 2>/dev/null || true
-          ln -sf "$(command -v llvm-objcopy)" "$AOSP_CLANG_DIR/bin/llvm-objcopy" 2>/dev/null || true
-          ln -sf "$(command -v llvm-objdump)" "$AOSP_CLANG_DIR/bin/llvm-objdump" 2>/dev/null || true
-          ln -sf "$(command -v llvm-readelf)" "$AOSP_CLANG_DIR/bin/llvm-readelf" 2>/dev/null || true
-          ln -sf "$(command -v llvm-strip)" "$AOSP_CLANG_DIR/bin/llvm-strip" 2>/dev/null || true
-          if [ -x "$AOSP_CLANG_DIR/bin/clang" ]; then
-            echo "clang-dir=$AOSP_CLANG_DIR" >> $GITHUB_OUTPUT
-            "$AOSP_CLANG_DIR/bin/clang" --version
+          AOSP_CLANG_URL="https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/tags/android-12.1.0_r27/clang-r416183b.tar.gz"
+          if [ -x "$AOSP_CLANG_DIR/bin/clang" ] && [ -x "$AOSP_CLANG_DIR/bin/ld.lld" ]; then
+            echo "AOSP Clang toolchain ready: $AOSP_CLANG_DIR"
           else
-            echo "ERROR: Failed to initialize Clang toolchain."
-            exit 1
+            echo "Acquiring AOSP clang-r416183b..."
+            rm -rf "$AOSP_CLANG_DIR"
+            mkdir -p "$AOSP_CLANG_DIR"
+            TMP_TAR="$(mktemp /tmp/clang-r416183b.XXXXXX.tar.gz)"
+            trap 'rm -f "$TMP_TAR"' EXIT
+            if curl -fsSL --retry 3 --retry-delay 5 "$AOSP_CLANG_URL" -o "$TMP_TAR" && \
+               tar -xzf "$TMP_TAR" -C "$AOSP_CLANG_DIR" && \
+               [ -x "$AOSP_CLANG_DIR/bin/clang" ] && [ -x "$AOSP_CLANG_DIR/bin/ld.lld" ]; then
+              echo "Official AOSP clang-r416183b extracted."
+            else
+              echo "AOSP tarball unavailable; installing system clang/llvm/lld fallback..."
+              rm -rf "$AOSP_CLANG_DIR"
+              mkdir -p "$AOSP_CLANG_DIR/bin"
+              sudo apt-get update -qq
+              sudo apt-get install -y clang llvm lld
+              for tool in clang clang++ ld.lld llvm-ar llvm-nm llvm-objcopy llvm-objdump llvm-readelf llvm-strip; do
+                if TOOL_PATH="$(command -v "$tool" 2>/dev/null)"; then
+                  ln -sf "$TOOL_PATH" "$AOSP_CLANG_DIR/bin/$tool"
+                fi
+              done
+            fi
           fi
+          [ -x "$AOSP_CLANG_DIR/bin/clang" ] && [ -x "$AOSP_CLANG_DIR/bin/ld.lld" ]
+          "$AOSP_CLANG_DIR/bin/clang" --version
+          "$AOSP_CLANG_DIR/bin/ld.lld" --version
 
       - name: Download dizi defconfig
         uses: actions/download-artifact@v4
         with:
           name: dizi-config-${{ github.run_id }}
-          path: /tmp/dizi-config-download
+          path: out-dizi66.android17
 
-      - name: Copy defconfig to build directory
-        run: |
-          mkdir -p out-dizi66.android17
-          cp /tmp/dizi-config-download/dizi-config-${{ github.run_id }}/.config out-dizi66.android17/.config
-          ls -la out-dizi66.android17/.config
-
-      - name: Build ${{ matrix.type }} DTBs for dizi android17
+      - name: Verify dizi defconfig
         run: |
           set -euo pipefail
+          if [ ! -f out-dizi66.android17/.config ]; then
+            found_cfg=$(find out-dizi66.android17 -name ".config" -print -quit)
+            if [ -n "$found_cfg" ]; then
+              mv "$found_cfg" out-dizi66.android17/.config
+            else
+              echo "ERROR: .config not found after downloading dizi-config"
+              exit 1
+            fi
+          fi
+          ls -lh out-dizi66.android17/.config
+
+      - name: Build DTBs for dizi android17
+        run: |
+          set -eo pipefail
           export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
           export PATH="$CLANG_DIR/bin:$PATH"
           export CROSS_COMPILE=aarch64-linux-gnu-
           export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-          export HOSTCFLAGS=""
-          export HOSTLDFLAGS=""
 
-          set -x
           make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            -j"$(nproc)" dtbs 2>&1 | tee build-dizi-dtbs-${{ matrix.type }}.log || {
+            olddefconfig
+
+          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            -j"$(nproc)" dtbs 2>&1 | tee build-dizi-dtbs.log || {
             echo "=== BUILD ERROR TAIL ==="
-            tail -80 build-dizi-dtbs-${{ matrix.type }}.log
+            tail -80 build-dizi-dtbs.log
             exit 1
           }
 
-      - name: Package ${{ matrix.type }} DTBs output
-        run: |
-          mkdir -p dizi-dtbs-${{ matrix.type }}-out/arch/arm64/boot/dts/vendor/qcom
-          find out-dizi66.android17/arch/arm64/boot/dts/vendor/qcom/ -name "*.dtb" -exec cp -f {} dizi-dtbs-${{ matrix.type }}-out/arch/arm64/boot/dts/vendor/qcom/ \; 2>/dev/null || true
-
-      - name: Upload dizi ${{ matrix.type }} DTBs artifact
+      - name: Upload dizi DTBs build log
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: dizi-dtbs-${{ matrix.type }}-${{ github.run_id }}
-          path: dizi-dtbs-${{ matrix.type }}-out/
+          name: dizi-dtbs-log-${{ github.run_id }}
+          path: build-dizi-dtbs.log
+          retention-days: 14
+
+      - name: Package DTBs output
+        run: |
+          set -euo pipefail
+          mkdir -p dizi-dtbs-out/arch/arm64/boot/dts/vendor/qcom
+          if [ -d out-dizi66.android17/arch/arm64/boot/dts/vendor/qcom ]; then
+            find out-dizi66.android17/arch/arm64/boot/dts/vendor/qcom/ -name "*.dtb" -exec cp -f {} dizi-dtbs-out/arch/arm64/boot/dts/vendor/qcom/ \;
+          fi
+          echo "DTBs packaged: $(find dizi-dtbs-out -name '*.dtb' | wc -l)"
+
+      - name: Upload dizi DTBs artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dizi-dtbs-${{ github.run_id }}
+          path: dizi-dtbs-out/
           retention-days: 14
 
   # ============================================================================
@@ -1382,7 +998,7 @@ jobs:
 
   verify-ruan:
     name: "Verify: RUAN build outputs"
-    needs: [ruan-image-link, ruan-modules, ruan-dtbs]
+    needs: [ruan-image, ruan-modules, ruan-dtbs]
     if: >-
       github.event_name == 'workflow_dispatch' &&
       (github.event.inputs.device == 'all' || github.event.inputs.device == 'ruan')
@@ -1395,12 +1011,13 @@ jobs:
       - name: Download RUAN build artifacts
         uses: actions/download-artifact@v4
         with:
+          pattern: ruan-*
           path: ruan-artifacts
 
       - name: Verify RUAN outputs
         run: |
           set -euo pipefail
-          IMAGE=$(find ruan-artifacts -name "Image" -path "*/arch/arm64/boot/*" | head -1)
+          IMAGE=$(find ruan-artifacts -name "Image" -path "*/arch/arm64/boot/*" | head -1 || true)
           if [ -z "$IMAGE" ]; then
             echo "ERROR: RUAN Kernel Image not found"
             exit 1
@@ -1413,10 +1030,14 @@ jobs:
 
           MOD_COUNT=$(find ruan-artifacts -name "*.ko" | wc -l)
           echo "RUAN modules found: $MOD_COUNT"
+          if [ "$MOD_COUNT" -eq 0 ]; then
+            echo "ERROR: No RUAN kernel modules (.ko) found"
+            exit 1
+          fi
 
   verify-dizi:
     name: "Verify: DIZI build outputs"
-    needs: [dizi-image-link, dizi-modules, dizi-dtbs]
+    needs: [dizi-image, dizi-modules, dizi-dtbs]
     if: >-
       github.event_name == 'workflow_dispatch' &&
       (github.event.inputs.device == 'all' || github.event.inputs.device == 'dizi')
@@ -1429,12 +1050,13 @@ jobs:
       - name: Download DIZI build artifacts
         uses: actions/download-artifact@v4
         with:
+          pattern: dizi-*
           path: dizi-artifacts
 
       - name: Verify DIZI outputs
         run: |
           set -euo pipefail
-          IMAGE=$(find dizi-artifacts -name "Image" -path "*/arch/arm64/boot/*" | head -1)
+          IMAGE=$(find dizi-artifacts -name "Image" -path "*/arch/arm64/boot/*" | head -1 || true)
           if [ -z "$IMAGE" ]; then
             echo "ERROR: DIZI Kernel Image not found"
             exit 1
@@ -1447,6 +1069,10 @@ jobs:
 
           MOD_COUNT=$(find dizi-artifacts -name "*.ko" | wc -l)
           echo "DIZI modules found: $MOD_COUNT"
+          if [ "$MOD_COUNT" -eq 0 ]; then
+            echo "ERROR: No DIZI kernel modules (.ko) found"
+            exit 1
+          fi
 
   # ============================================================================
   # SECTION 5: PACKAGE JOBS
@@ -1467,6 +1093,7 @@ jobs:
       - name: Download RUAN build artifacts
         uses: actions/download-artifact@v4
         with:
+          pattern: ruan-*
           path: ruan-artifacts
 
       - name: Prepare build root for packaging
@@ -1483,7 +1110,6 @@ jobs:
           cp "$REL" pkg-root/out-ruan66.android17/include/config/kernel.release
 
           find ruan-artifacts -name "*.dtb" -exec cp -f {} pkg-root/out-ruan66.android17/arch/arm64/boot/dts/vendor/qcom/ \;
-
           find ruan-artifacts -name "*.ko" -exec cp -f {} pkg-root/out-ruan66.android17/ \;
 
           echo "Build root contents:"
@@ -1500,6 +1126,7 @@ jobs:
         with:
           name: clyra-flip-kernel-ruan-zip-${{ github.run_id }}
           path: clyra-flip-kernel-*.zip
+          if-no-files-found: error
           retention-days: 14
 
   package-dizi:
@@ -1517,6 +1144,7 @@ jobs:
       - name: Download DIZI build artifacts
         uses: actions/download-artifact@v4
         with:
+          pattern: dizi-*
           path: dizi-artifacts
 
       - name: Prepare build root for packaging
@@ -1533,7 +1161,6 @@ jobs:
           cp "$REL" pkg-root/out-dizi66.android17/include/config/kernel.release
 
           find dizi-artifacts -name "*.dtb" -exec cp -f {} pkg-root/out-dizi66.android17/arch/arm64/boot/dts/vendor/qcom/ \;
-
           find dizi-artifacts -name "*.ko" -exec cp -f {} pkg-root/out-dizi66.android17/ \;
 
           echo "Build root contents:"
@@ -1550,6 +1177,7 @@ jobs:
         with:
           name: clyra-flip-kernel-dizi-zip-${{ github.run_id }}
           path: clyra-flip-kernel-*.zip
+          if-no-files-found: error
           retention-days: 14
 
   # ============================================================================
@@ -1571,15 +1199,14 @@ jobs:
       - name: Download all package artifacts
         uses: actions/download-artifact@v4
         with:
+          pattern: clyra-flip-kernel-*
           path: package-artifacts
 
       - name: List downloaded zips
         run: |
           set -euo pipefail
           echo "=== Head Executive: Universal Zip & Release ==="
-          ls -la package-artifacts/ || echo "No package-artifacts found"
-          find package-artifacts -name "*.zip" -type f
-          echo "Universal zip packaging complete"
+          find package-artifacts -name "*.zip" -type f | sort
 
       - name: Prepare release notes
         run: |
@@ -1617,18 +1244,18 @@ jobs:
         run: |
           set -euo pipefail
           which gh || { echo "ERROR: gh CLI not found"; exit 1; }
-          ZIP_FILES=$(find package-artifacts -name "*.zip" -type f)
-          if [ -z "$ZIP_FILES" ]; then
+          mapfile -t ZIP_FILES < <(find package-artifacts -name "*.zip" -type f | sort)
+          if [ "${#ZIP_FILES[@]}" -eq 0 ]; then
             echo "ERROR: No zip files found"
             exit 1
           fi
-          echo "Found zips: $ZIP_FILES"
+          echo "Found zips: ${ZIP_FILES[*]}"
           if gh release view v1.0.1 --json tagName -q '.tagName' 2>/dev/null | grep -q "v1.0.1"; then
             echo "Release v1.0.1 exists, updating..."
-            echo "$ZIP_FILES" | xargs gh release upload v1.0.1 --clobber
+            gh release upload v1.0.1 "${ZIP_FILES[@]}" --clobber
           else
             echo "Creating GitHub Release v1.0.1..."
-            echo "$ZIP_FILES" | xargs gh release create v1.0.1 \
+            gh release create v1.0.1 "${ZIP_FILES[@]}" \
               --title "Clyra-Flip Kernel v1.0.1 (Android 17 / 6.6.192)" \
               --notes-file /tmp/release-notes.md
           fi
