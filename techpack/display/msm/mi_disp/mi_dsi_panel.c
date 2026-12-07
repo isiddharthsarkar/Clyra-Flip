@@ -262,7 +262,9 @@ int mi_dsi_panel_init(struct dsi_panel *panel)
 	mi_dsi_panel_parse_config(panel);
 	atomic_set(&mi_cfg->brightness_clone, 0);
 
-	mi_display_pwrkey_callback_set(mi_display_powerkey_callback);
+	/* mi_display_pwrkey_callback_set() is not present in this tree:
+	 * the callback could never be invoked, so the call is dropped.
+	 */
 
 	return 0;
 }
