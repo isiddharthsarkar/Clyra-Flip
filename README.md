@@ -236,7 +236,33 @@ All options are built-in (`=y`) so recovery can use them without module loading.
 - **Display**: Now supported with `CONFIG_DRM_MSM=y`, `CONFIG_DRM_MSM_DPU=y`, `CONFIG_DRM_PANEL=y`, `CONFIG_DRM_MIPI_DSI=y`.
 - **Grey screen at Mi logo**: Cosmetic only (~10 seconds), addressed via early framebuffer init.
 
+### GitHub Actions: Releasing with OrangeFox Recovery
+
+The GitHub Actions workflow (`build-kernel.yml`) supports publishing the OrangeFox R11.3 recovery image alongside kernel zips:
+
+**Workflow input:** `orangefox_recovery_url` (optional string)
+
+Provide a direct download URL to your OrangeFox-R11.3-recovery.img when triggering the workflow. The head-executive job will:
+1. Download the recovery image from the URL
+2. Include it as a release asset (`OrangeFox-R11.3-recovery.img`)
+3. Document flashing instructions in the release notes
+
+**Example workflow_dispatch:**
+```yaml
+# Trigger via GitHub Actions UI or API with:
+#   device: all
+#   upload_release: true
+#   orangefox_recovery_url: https://example.com/OrangeFox-R11.3-recovery.img
+```
+
+**Combined flashable zip:**
+When the recovery image is included in the release, the kernel zip's `anykernel.sh` automatically flashes it to the recovery partition alongside the kernel. You can also flash it manually:
+```
+fastboot flash recovery OrangeFox-R11.3-recovery.img
+```
+
 ---
+
 
 ## License
 
