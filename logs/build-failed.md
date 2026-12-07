@@ -76,7 +76,7 @@ make[6]: *** [scripts/Makefile.build:243: drivers/char/hw_random/msm_rng.o] Erro
 
 ---
 
-## Local build (`build-diagnostics.txt`) — pre-v1.0.1
+## Local build (`docs/build-diagnostics.txt`) — pre-v1.0.1
 
 **Errors:**
 ```
