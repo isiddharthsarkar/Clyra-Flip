@@ -47,10 +47,10 @@ Clyra-Flip supports **only** these two device codename variants. No other Xiaomi
 
 | Build | File | Device | Android | Kernel |
 | :--- | :--- | :--- | :--- | :--- |
-| **RUAN** | `clyra-flip-kernel-ruan-android17-6.6.192-Clyra-Flip.zip` | Redmi Pad Pro 5G / POCO Pad 5G (`ruan`) | Android 17 | 6.6.192-Clyra-Flip |
-| **DIZI** | `clyra-flip-kernel-dizi-android17-6.6.192-Clyra-Flip.zip` | Redmi Pad Pro WiFi / POCO Pad WiFi (`dizi`) | Android 17 | 6.6.192-Clyra-Flip |
+| **RUAN** | `clyra-flip-kernel-ruan-android17-6.6.192-Clyra-Flip-gki-gf3decb5536bb-20261207-1714.zip` | Redmi Pad Pro 5G / POCO Pad 5G (`ruan`) | Android 17 | 6.6.192-Clyra-Flip |
+| **DIZI** | `clyra-flip-kernel-dizi-android17-6.6.192-Clyra-Flip-gki-gf3decb5536bb-20261207-1713.zip` | Redmi Pad Pro WiFi / POCO Pad WiFi (`dizi`) | Android 17 | 6.6.192-Clyra-Flip |
 
-Download the latest release from [GitHub Releases](https://github.com/isiddharthsarkar/Clyra-Flip/releases/tag/v1.0.1).
+Download the latest release from [GitHub Releases](https://github.com/isiddharthsarkar/Clyra-Flip/releases/tag/v1.0.1) — the release page includes the full changelog.
 
 Each release contains device-specific flashable zips built from the same Clyra-Flip source tree, versioned with the kernel release and build timestamp.
 
@@ -124,21 +124,35 @@ export CLANG_DIR=/path/to/clang-r416183b
 
 ## CI / Workflow Status
 
-**All GitHub Actions CI workflows are disabled.** No workflows start on push. The `build-kernel.yml` workflow remains in the repository for reference but has no `push` trigger. Manual `workflow_dispatch` runs can be triggered from the GitHub Actions tab with `upload_release` defaulting to `false`.
+The GitHub Actions pipeline (`build-kernel.yml`) runs **manual `workflow_dispatch` only** — no `push` trigger. Trigger it from the Actions tab.
 
-All commits to this repository must include `[skip ci]` in the commit message.
+### Per-Device Pipeline (7 jobs)
 
-### Corporate Division Build Structure
+| Stage | Jobs |
+| :--- | :--- |
+| **Setup** | `setup-environment` — clang toolchain (AOSP r614150, cached) |
+| **Build** | `ruan-build`, `dizi-build` — defconfig + `make Image modules dtbs` in one job per device |
+| **Package** | `package-ruan`, `package-dizi` — AnyKernel3 flashable zips |
+| **Release** | `release-ruan`, `release-dizi` — independent releases (a DIZI failure never blocks RUAN) |
 
-When CI workflows are triggered manually, the pipeline is organized as a corporate structure:
+Each device compiles once. Releases auto-increment tags (`v1.0.1 → v1.0.2 → …`) and append previous-build changelogs.
 
-| Division | Responsibility | Target |
-| :--- | :--- | :--- |
-| **RUAN Division** | Kernel build for Redmi Pad Pro 5G | `ruan`, Android 17, 6.6.192 |
-| **DIZI Division** | Kernel build for Redmi Pad Pro WiFi / POCO Pad | `dizi`, Android 17, 6.6.192 |
-| **Head Executive** | Universal flashable zip packaging & release | Both devices, combined release |
+### Automatic Run Logging
 
-Each division builds in parallel. The Head Executive collects all deliverables, packages the AnyKernel3 zip, and publishes the release.
+A companion workflow (`log-build.yml`) records every run result:
+
+- Failures/cancellations → [logs/build-failed.md](logs/build-failed.md) with deduplicated error lines
+- Successes → [logs/build-success.md](logs/build-success.md)
+
+### Toolchain
+
+| Priority | Toolchain |
+| :--- | :--- |
+| 1 | AOSP Clang r614150 (Android 17) |
+| 2 | AOSP Clang r563880 (Android 16) |
+| 3 | AOSP Clang r416183b (known-good GKI) |
+
+Ubuntu/system clang is **not supported** — the build fails rather than falling back to it.
 
 ---
 
@@ -146,7 +160,7 @@ Each division builds in parallel. The Head Executive collects all deliverables, 
 
 ```
 ├── arch/arm64/configs/vendor/  # Device and Android version Kconfig fragments
-├── build.sh                    # Core build orchestration script (Corporate Division Build)
+├── build.sh                    # Core build orchestration script
 ├── build.config.*.android17    # GKI build definitions for Android 17
 ├── drivers/\\
 │   ├── caf/                    # Qualcomm Code Aurora Forum subsystems
@@ -157,8 +171,10 @@ Each division builds in parallel. The Head Executive collects all deliverables, 
 │   │   └── power/              # SPMI, PDC, RPMH, CPR, LLCC, clocks
 │   └── misc/\\
 │       └── ksu/                # KernelSU Next, KowSU, and susfs drivers
+├── docs/                       # Build guides, workflow charts, bug analysis
 ├── flashable/                  # AnyKernel3 installer templates & packaging
-└── .github/workflows/          # Corporate Division GitHub Actions workflow (CI disabled)
+├── logs/                       # CI run logs (build-failed.md / build-success.md)
+└── .github/workflows/          # GitHub Actions pipeline (manual dispatch)
 ```
 
 ---

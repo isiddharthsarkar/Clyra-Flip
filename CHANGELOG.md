@@ -20,6 +20,34 @@
 ### Release
 - Release v1.0.1 — Android 17 / 6.6.192 universal flashable zip for ruan & dizi
 
+### 2026-12-07 Build Update
+
+#### Build fixes
+- Fixed KSU/susfs Makefile target (`susfs-y := susfs.o` made kbuild look for `susfs/susfs.o` in a subdirectory) and added the missing `ksu_susfs_register()` call in `ksu_init()`; fixed the `destroy_class` error path (`device_destroy` before `class_destroy`)
+- vmlinux link fixes (undefined symbols): Gunyah proxy-sched/panic-notifier, coresight, hwid, xhci-sideband, icc-debug, pmu-lib; waipio machine driver built as module; IPA debugfs call guarded by `CONFIG_DEBUG_FS`
+- Removed the `mi_display_pwrkey_callback_set()` call (function not present in this tree)
+- Duplicate `msm_*` symbols resolved by keeping upstream `CONFIG_DRM_MSM` off (techpack/display provides the msm DRM implementation)
+
+#### Config sync (noble6/toffee reference)
+- `CONFIG_MODULE_SIG_ALL` not set — stock vendor modules stay compatible via `module.ignore_loads=1`
+- Added `CONFIG_PANIC_ON_OOPS=y`, `CONFIG_PANIC_TIMEOUT=-1`
+- Added recovery crypto/display: `DM_CRYPT`, `FS_ENCRYPTION`, `CRYPTO_AES/SHA256/HMAC`, `DRM_PANEL`, `DRM_MIPI_DSI`
+- Added `USB-OTG`/SD/vibration support: `EXTCON`, `USB_ROLE_SWITCH`, `MMC_BLOCK`
+- Enabled Redmi/POCO pen: `CONFIG_INPUT_XIAOMI_PEN=y`
+
+#### Workflow
+- Consolidated to one compile per device (7 jobs): `setup → ruan-build/dizi-build → package → release`
+- Toolchain: AOSP Clang **r614150** (Android 17) with r563880 / r416183b fallbacks; Proton Clang has no prebuilt assets; Ubuntu clang removed entirely
+- `KBUILD_LDFLAGS="--error-limit=0"` so one run lists every link error
+- Independent per-device releases with auto-incrementing tags (`v1.0.1 → v1.0.2 → …`) and previous-build changelogs appended
+- Automatic run logging into `logs/build-failed.md` / `logs/build-success.md`
+
+#### Recovery (OrangeFox R11.3)
+- Recovery is patched in place at flash time: 6.6 Clyra-Flip kernel replaces the 5.10 one, 5.10 modules disabled, `init.recovery.clyra-flip.rc` added
+- Dual-device support (RUAN + DIZI) via the shared `parrot` platform with runtime detection
+- Screen set to 2560x1600 (tablet), SD card entry added
+- Boot logo fix: early framebuffer cmdline parameters (`drm.debug`, `msm_drm.fbdev_con`, `drm_kms_helper.fbdev_emulation`, `video=msm_drm:fbcon`, `earlycon`)
+
 ## [v1.0.0] - 2026-11-22
 
 ### Kernel
