@@ -241,6 +241,7 @@ jobs:
 
           make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            KBUILD_LDFLAGS="--error-limit=0" \
             -j"$(nproc)" vmlinux 2>&1 | tee build-ruan-vmlinux.log || {
             echo "=== VMLINUX BUILD ERROR TAIL ==="
             tail -100 build-ruan-vmlinux.log
@@ -572,6 +573,7 @@ jobs:
 
           make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            KBUILD_LDFLAGS="--error-limit=0" \
             -j"$(nproc)" vmlinux 2>&1 | tee build-dizi-vmlinux.log || {
             echo "=== VMLINUX BUILD ERROR TAIL ==="
             tail -100 build-dizi-vmlinux.log
