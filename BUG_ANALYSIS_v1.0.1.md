@@ -87,6 +87,34 @@ Clyra-Flip's `flashable/anykernel.sh` already closely matches noble6/toffee's `t
 
 ---
 
+## Stock ROM Build Components (from `about.html`)
+
+The stock ROM on the test device uses these Qualcomm component versions. These explain several non-fatal dmesg probe failures — the kernel drivers expect certain firmware/TrustZone/CDSP versions that may not match the running ROM:
+
+| Component | Build Label | Relevance to dmesg errors |
+| :--- | :--- | :--- |
+| Platform | Waipio.LA.2.0.1.R1 | SM7435 "Parrot" — matches ruan/dizi |
+| Product Family | Snapdragon_Premium_High_2021.SPF.2.0.1 | OEM context |
+| Kernel Platform | `KERNEL.PLATFORM.1.0.r1-17100-kernel.0-1` | Stock 6.6 kernel base |
+| TrustZone Apps | `TZ.APPS.1.18-00332-SPF.WAIPIO-2` | Explains `bcl_soc TZ register failed err:-19` |
+| TrustZone XF | `TZ.XF.5.18-00386-SPF.WAIPIO-3.64327.2` | Secure world firmware version |
+| CDSP Hexagon Tools | `CDSP.HT.2.7-00997.2-WAIPIO-1` | Explains `cdsp-loader: rproc not found` |
+| ADSP Hexagon Tools | `ADSP.HT.5.7-01268-WAIPIO-1.61253.2` | FastRPC / sensor DSP firmware |
+| AOP Host | `AOP.HO.4.0-00571-WAIPIO_E-1*` | Audio/voice processor |
+| Modem DE | `MPSS.DE.2.0-01139-WAIPIO_GEN_PACK-2` | Modem processor subsystem |
+
+### Why this matters for the remaining issues
+
+1. **`bcl_soc TZ register failed err:-19`** — The kernel's BCL (Bandwidth Control) driver tries to register with TrustZone, but the running TZ firmware (`TZ.APPS.1.18`) may not expose the expected interface at probe time. This is a firmware/kernel version mismatch, not a kernel bug. Non-fatal — BCL continues without TZ integration.
+
+2. **`cdsp-loader: rproc not found`** — The CDSP remoteproc device isn't found because the CDSP firmware (`CDSP.HT.2.7`) may not be loaded or the remoteproc node doesn't match what the loader expects. v1.0.1 already added the required Kconfig options (`CONFIG_REMOTEPROC_CDEV`, `CONFIG_MSM_CDSP_LOADER`, `CONFIG_QCOM_CDSP_RM`, `CONFIG_QCOM_RPROC_COMMON`); the remaining gap is firmware loading / registration order, not config.
+
+3. **`qnoc-parrot ICC provider` failures** — Some NoC nodes fail ICC registration because their clock/voter/regmap DT phandles don't match what `qcom_icc_rpmh_probe()` expects. This is a DT/kernel integration issue specific to the Waipio/Parrot platform bring-up.
+
+None of these prevent boot — the kernel reaches recovery, mounts filesystems, and USB/storage all work.
+
+---
+
 ## Changes made
 
 ### Source fixes (build blockers)
