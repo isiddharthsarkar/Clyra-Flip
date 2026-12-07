@@ -64,7 +64,7 @@ jobs:
         id: clang-cache
         with:
           path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v3
+          key: clyra-clang-v4
 
       - name: Install build dependencies
         run: |
@@ -76,7 +76,7 @@ jobs:
             dwarves xz-utils tar gzip unzip zip python3 \
             gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi rsync file make gcc
 
-      - name: Setup Clang toolchain (AOSP r563880 Android 16, r416183b fallback)
+      - name: Setup Clang toolchain (AOSP r614150 Android 17, r563880, r416183b fallbacks)
         id: clang-dir
         run: |
           set -euo pipefail
@@ -92,12 +92,14 @@ jobs:
 
             # NOTE: Proton Clang (kdrag0n/proton-clang) publishes no prebuilt
             # toolchain assets - only source - so it cannot be downloaded here.
-            # Primary: AOSP clang r563880 (Android 16 tag - what noble6 uses)
-            URL1="https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/tags/android-16.0.0_r3/clang-r563880.tar.gz"
-            # Fallback: AOSP clang r416183b (older, known-good GKI compiler)
-            URL2="https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/tags/android-12.1.0_r27/clang-r416183b.tar.gz"
+            # Primary: AOSP clang r614150 (Android 17 r2 - newest)
+            URL1="https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/tags/android-17.0.0_r2/clang-r614150.tar.gz"
+            # Fallback 1: AOSP clang r563880 (Android 16 - what noble6 builds with)
+            URL2="https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/tags/android-16.0.0_r3/clang-r563880.tar.gz"
+            # Fallback 2: AOSP clang r416183b (older, known-good GKI compiler)
+            URL3="https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/tags/android-12.1.0_r27/clang-r416183b.tar.gz"
 
-            for url in "$URL1" "$URL2"; do
+            for url in "$URL1" "$URL2" "$URL3"; do
               echo "Trying clang toolchain: $url"
               TMP_TAR="$(mktemp /tmp/clang.XXXXXX.tar.gz)"
               if curl -fsSL --retry 3 --retry-delay 5 "$url" -o "$TMP_TAR" && \
@@ -130,7 +132,7 @@ jobs:
         continue-on-error: true
         with:
           path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v3
+          key: clyra-clang-v4
 
   # ============================================================================
   # SECTION 2: RUAN DIVISION
@@ -153,7 +155,7 @@ jobs:
         id: clang-cache
         with:
           path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v3
+          key: clyra-clang-v4
 
       - name: Ensure AOSP Clang toolchain
         run: |
@@ -217,7 +219,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v3
+          key: clyra-clang-v4
 
       - name: Download ruan defconfig
         uses: actions/download-artifact@v8
@@ -271,7 +273,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v3
+          key: clyra-clang-v4
 
       - name: Download ruan defconfig
         uses: actions/download-artifact@v8
@@ -340,7 +342,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v3
+          key: clyra-clang-v4
 
       - name: Download ruan defconfig
         uses: actions/download-artifact@v8
@@ -401,7 +403,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v3
+          key: clyra-clang-v4
 
       - name: Download ruan defconfig
         uses: actions/download-artifact@v8
@@ -462,7 +464,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v3
+          key: clyra-clang-v4
 
       - name: Download ruan defconfig
         uses: actions/download-artifact@v8
@@ -525,7 +527,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v3
+          key: clyra-clang-v4
 
       - name: Download ruan defconfig
         uses: actions/download-artifact@v8
@@ -601,7 +603,7 @@ jobs:
         id: clang-cache
         with:
           path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v3
+          key: clyra-clang-v4
 
       - name: Ensure AOSP Clang toolchain
         run: |
@@ -665,7 +667,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v3
+          key: clyra-clang-v4
 
       - name: Download dizi defconfig
         uses: actions/download-artifact@v8
@@ -719,7 +721,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v3
+          key: clyra-clang-v4
 
       - name: Download dizi defconfig
         uses: actions/download-artifact@v8
@@ -788,7 +790,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v3
+          key: clyra-clang-v4
 
       - name: Download dizi defconfig
         uses: actions/download-artifact@v8
@@ -849,7 +851,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v3
+          key: clyra-clang-v4
 
       - name: Download dizi defconfig
         uses: actions/download-artifact@v8
@@ -910,7 +912,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v3
+          key: clyra-clang-v4
 
       - name: Download dizi defconfig
         uses: actions/download-artifact@v8
@@ -973,7 +975,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v3
+          key: clyra-clang-v4
 
       - name: Download dizi defconfig
         uses: actions/download-artifact@v8
