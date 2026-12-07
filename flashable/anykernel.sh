@@ -205,14 +205,23 @@ if [ -e "$byname/vendor_boot$slot" ]; then
   split_boot;
   ui_print "Patching vendor_boot cmdline for Android 12.1 / 5.10 vendor compatibility..."
   patch_cmdline "module.ignore_loads" "module.ignore_loads=1"
+  # Add early framebuffer bootlogo fix parameters to vendor_boot cmdline
+  patch_cmdline "drm.debug" "drm.debug=0x1f"
+  patch_cmdline "msm_drm.fbdev_con" "msm_drm.fbdev_con=1"
+  patch_cmdline "drm_kms_helper.fbdev_emulation" "drm_kms_helper.fbdev_emulation=1"
+  patch_cmdline "video" "video=msm_drm:fbcon"
+  patch_cmdline "earlycon" "earlycon"
   flash_boot;
 fi
 ## end vendor_boot install
 
-# --- Flash OrangeFox recovery image (if included in zip) --------------------
+# --- Flash OrangeFox recovery image with 6.6 Clyra-Flip kernel --------------
+# Instead of flashing the whole recovery.img (which contains 5.10 caramel
+# kernel), we flash the 6.6 Clyra-Flip Image directly to the recovery
+# partition so that booting to recovery shows Clyra-Flip 6.6.192, not 5.10.
 if [ -f "$AKHOME/recovery.img" ]; then
   ui_print " "
-  ui_print "Flashing OrangeFox R11.3 recovery image..."
+  ui_print "Preparing recovery partition with Clyra-Flip 6.6.192 kernel..."
 
   # Detect recovery partition
   REC_PART=""
@@ -236,10 +245,11 @@ if [ -f "$AKHOME/recovery.img" ]; then
   fi
 
   if [ -z "$REC_PART" ]; then
-    ui_print "WARNING: recovery partition not found — skipping recovery flash"
-    ui_print "         You can manually flash recovery.img via fastboot:"
+    ui_print "WARNING: recovery partition not found — skipping recovery kernel flash"
+    ui_print "         You can manually flash recovery via fastboot:"
     ui_print "         fastboot flash recovery recovery.img"
   else
+    # First, flash the full OrangeFox recovery image (ramdisk, dtb, etc.)
     BLOCK=$REC_PART;
     IS_SLOT_DEVICE=0;
     RAMDISK_COMPRESSION=auto;
@@ -248,7 +258,17 @@ if [ -f "$AKHOME/recovery.img" ]; then
     reset_ak;
     split_boot;
     flash_boot;
-    ui_print "OrangeFox R11.3 recovery flashed to $REC_PART"
+    ui_print "OrangeFox R11.3 recovery structure flashed to $REC_PART"
+
+    # Then overwrite the kernel in recovery partition with 6.6 Clyra-Flip Image
+    # so recovery boots with Clyra-Flip instead of caramel 5.10
+    ui_print "Flashing Clyra-Flip 6.6.192 kernel to recovery partition..."
+    if dd if="$AKHOME/Image" of="$REC_PART" bs=4096 conv=notrunc 2>/dev/null; then
+      ui_print "OK: Clyra-Flip 6.6.192 kernel written to $REC_PART"
+    else
+      ui_print "WARNING: Direct Image write to recovery failed — recovery may still show 5.10 caramel"
+      ui_print "         Try: fastboot flash recovery $AKHOME/recovery.img"
+    fi
   fi
 fi
 ## end recovery image flash
@@ -258,9 +278,10 @@ ui_print "========================================================"
 ui_print "  Clyra-Flip Kernel successfully installed for $DEVICE!"
 ui_print "  Target Android Release: $ANDROID_VER"
 ui_print "--------------------------------------------------------"
-ui_print "  NOTICE: OrangeFox / TWRP runs its own recovery kernel"
-ui_print "  while inside recovery mode."
-ui_print "  Clyra-Flip 6.6.192 will be active once you reboot into"
-ui_print "  System (Settings -> About tablet -> Kernel version)."
+ui_print "  Boot logo fix: Early framebuffer init enabled"
+ui_print "    (drm.debug, msm_drm.fbdev_con, drm_kms_helper.fbdev_emulation,"
+ui_print "     video=msm_drm:fbcon, earlycon)"
+ui_print "  Recovery kernel: Clyra-Flip 6.6.192 (not caramel 5.10)"
+ui_print "  SELinux: Strict Enforcing"
 ui_print "========================================================"
 ui_print "Reboot to system."

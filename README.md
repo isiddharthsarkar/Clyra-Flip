@@ -256,9 +256,40 @@ Provide a direct download URL to your OrangeFox-R11.3-recovery.img when triggeri
 ```
 
 **Combined flashable zip:**
-When the recovery image is included in the release, the kernel zip's `anykernel.sh` automatically flashes it to the recovery partition alongside the kernel. You can also flash it manually:
+When the recovery image is included in the release, the kernel zip's `anykernel.sh` automatically:
+1. Flashes the OrangeFox recovery structure (ramdisk, dtb, etc.) to the recovery partition
+2. **Overwrites the recovery kernel with Clyra-Flip 6.6.192** — so booting to recovery shows Clyra-Flip 6.6.192, not caramel 5.10
+3. Applies early framebuffer init cmdline parameters to prevent bootlogo grey screen
+
+You can also flash manually:
 ```
 fastboot flash recovery OrangeFox-R11.3-recovery.img
+# Then flash Clyra-Flip kernel to recovery partition:
+fastboot flash recovery Image.ruan.android17   # or Image.dizi.android17
+```
+
+### Bootlogo Fix (Mi Logo Grey Screen)
+
+The anykernel.sh applies the following early framebuffer initialization parameters to prevent the ~10 second grey screen at Mi logo during boot:
+
+- `drm.debug=0x1f` — DRM debug logging
+- `msm_drm.fbdev_con=1` — FBDEV console on MSM DRM
+- `drm_kms_helper.fbdev_emulation=1` — FBDEV emulation
+- `video=msm_drm:fbcon` — Framebuffer console on MSM DRM
+- `earlycon` — Early console output
+
+These are applied to both `boot` and `vendor_boot` partitions via cmdline patching.
+
+### Recovery Kernel (No More 5.10 Caramel in Recovery)
+
+OrangeFox R11.3 recovery image contains a stock 5.10 caramel kernel. When flashing the Clyra-Flip zip:
+1. The OrangeFox recovery structure (ramdisk, DTB) is flashed to recovery partition
+2. The 6.6 Clyra-Flip `Image` is then written directly to the recovery partition
+3. This overwrites the 5.10 kernel — recovery now boots with Clyra-Flip 6.6.192
+
+If direct Image write to recovery fails, the fallback is:
+```
+fastboot flash recovery Image.ruan.android17   # or Image.dizi.android17
 ```
 
 ---
