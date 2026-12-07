@@ -401,7 +401,7 @@ jobs:
         run: |
           set -euo pipefail
           which gh || { echo "ERROR: gh CLI not found"; exit 1; }
-          LATEST=$(gh release list --json tagName -q '.[].tagName' 2>/dev/null \
+          LATEST=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq '.[].tag_name' 2>/dev/null \
             | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)
           if [ -z "$LATEST" ]; then
             NEXT="v1.0.1"
@@ -422,7 +422,7 @@ jobs:
           set -euo pipefail
           which gh || { echo "ERROR: gh CLI not found"; exit 1; }
           TAG="${{ steps.version.outputs.tag }}"
-          PREV_TAGS=$(gh release list --json tagName,createdAt -q 'sort_by(.createdAt) | reverse | .[].tagName' 2>/dev/null \
+          PREV_TAGS=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq 'sort_by(.created_at) | reverse | .[].tag_name' 2>/dev/null \
             | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | grep -vx "$TAG" || true)
           {
             echo
@@ -432,7 +432,7 @@ jobs:
                 [ -z "$tag" ] && continue
                 echo
                 echo "### $tag"
-                NOTES=$(gh release view "$tag" --json body -r '.body' 2>/dev/null || true)
+                NOTES=$(gh release view "$tag" --json body --jq '.body' 2>/dev/null || true)
                 if [ -n "$NOTES" ] && [ "$NOTES" != "null" ]; then
                   echo "$NOTES"
                 else
@@ -495,7 +495,7 @@ jobs:
           echo "Publishing RUAN zip: $ZIP_FILE"
           echo "Target release tag: $TAG"
 
-          if gh release view "$TAG" --json tagName -q '.tagName' 2>/dev/null | grep -qx "$TAG"; then
+          if gh release view "$TAG" --json tagName --jq '.tagName' 2>/dev/null | grep -qx "$TAG"; then
             echo "Release $TAG exists, updating assets and notes..."
             gh release upload "$TAG" "$ZIP_FILE" --clobber
             gh release edit "$TAG" --notes-file /tmp/release-notes.md
@@ -531,7 +531,7 @@ jobs:
         run: |
           set -euo pipefail
           which gh || { echo "ERROR: gh CLI not found"; exit 1; }
-          LATEST=$(gh release list --json tagName -q '.[].tagName' 2>/dev/null \
+          LATEST=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq '.[].tag_name' 2>/dev/null \
             | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)
           if [ -z "$LATEST" ]; then
             NEXT="v1.0.1"
@@ -552,7 +552,7 @@ jobs:
           set -euo pipefail
           which gh || { echo "ERROR: gh CLI not found"; exit 1; }
           TAG="${{ steps.version.outputs.tag }}"
-          PREV_TAGS=$(gh release list --json tagName,createdAt -q 'sort_by(.createdAt) | reverse | .[].tagName' 2>/dev/null \
+          PREV_TAGS=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq 'sort_by(.created_at) | reverse | .[].tag_name' 2>/dev/null \
             | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | grep -vx "$TAG" || true)
           {
             echo
@@ -562,7 +562,7 @@ jobs:
                 [ -z "$tag" ] && continue
                 echo
                 echo "### $tag"
-                NOTES=$(gh release view "$tag" --json body -r '.body' 2>/dev/null || true)
+                NOTES=$(gh release view "$tag" --json body --jq '.body' 2>/dev/null || true)
                 if [ -n "$NOTES" ] && [ "$NOTES" != "null" ]; then
                   echo "$NOTES"
                 else
@@ -625,7 +625,7 @@ jobs:
           echo "Publishing DIZI zip: $ZIP_FILE"
           echo "Target release tag: $TAG"
 
-          if gh release view "$TAG" --json tagName -q '.tagName' 2>/dev/null | grep -qx "$TAG"; then
+          if gh release view "$TAG" --json tagName --jq '.tagName' 2>/dev/null | grep -qx "$TAG"; then
             echo "Release $TAG exists, updating assets and notes..."
             gh release upload "$TAG" "$ZIP_FILE" --clobber
             gh release edit "$TAG" --notes-file /tmp/release-notes.md
