@@ -247,6 +247,7 @@ else
 
   reset_ak;
   split_boot;
+  unpack_ramdisk;
 
   # 1) Swap in the 6.6 Clyra-Flip kernel
   if [ -f "$AKHOME/clyra_kernel" ]; then
@@ -254,66 +255,50 @@ else
     ui_print "Kernel staged for recovery: Clyra-Flip 6.6.192"
   fi
 
-  # 2) Patch the recovery ramdisk
-  if [ -f "$SPLITIMG/ramdisk.cpio" ]; then
-    RDTMP="$AKHOME/recovery_rd"
-    rm -rf "$RDTMP"; mkdir -p "$RDTMP"
-    ( cd "$RDTMP" && cpio -idm < "$SPLITIMG/ramdisk.cpio" ) 2>/dev/null || true
-
-    PATCHED=0
-    if [ -f "$RDTMP/vendor/lib/modules/1.1/modules.load" ]; then
+  # 2) Patch the extracted recovery ramdisk ($RAMDISK).
+  # flash_boot -> write_boot -> repack_ramdisk repacks $RAMDISK and
+  # re-applies the original compression (lz4 for header v4), so we only
+  # edit files here.
+  if [ -d "$RAMDISK" ]; then
+    if [ -f "$RAMDISK/vendor/lib/modules/1.1/modules.load" ]; then
       {
         echo "# Modules disabled for Clyra-Flip 6.6 kernel"
         echo "# All 5.10 modules are incompatible with 6.6 kernel"
         echo "# module.ignore_loads=1 is set in cmdline to skip vendor module loading"
-      } > "$RDTMP/vendor/lib/modules/1.1/modules.load"
-      PATCHED=1
+      } > "$RAMDISK/vendor/lib/modules/1.1/modules.load"
       ui_print "Recovery 5.10 modules disabled (modules.load emptied)"
     fi
     if [ -f "$AKHOME/init.recovery.clyra-flip.rc" ]; then
-      cp -f "$AKHOME/init.recovery.clyra-flip.rc" "$RDTMP/init.recovery.clyra-flip.rc"
-      PATCHED=1
+      cp -f "$AKHOME/init.recovery.clyra-flip.rc" "$RAMDISK/init.recovery.clyra-flip.rc"
       ui_print "init.recovery.clyra-flip.rc added to recovery ramdisk"
     fi
 
     # Device naming: dizi -> parrot platform (supports RUAN and DIZI)
-    for pf in "$RDTMP/default.prop" "$RDTMP/prop.default"; do
+    for pf in "$RAMDISK/default.prop" "$RAMDISK/prop.default"; do
       if [ -f "$pf" ]; then
         sed -i 's/^\(ro\.product\.[a-z_]*\.device=\)dizi$/\1parrot/' "$pf" 2>/dev/null || true
         sed -i 's/fox_dizi/fox_parrot/g; s|fox_parrot/dizi:|fox_parrot/parrot:|g' "$pf" 2>/dev/null || true
-        PATCHED=1
       fi
     done
     ui_print "Recovery device naming set to parrot (RUAN + DIZI)"
 
     # Screen: 1080x1920 (Garnet phone) -> 2560x1600 (tablet landscape)
-    if [ -f "$RDTMP/twres/ui.xml" ]; then
-      sed -i 's|<resolution width="1080" height="1920" />|<resolution width="2560" height="1600" />|' "$RDTMP/twres/ui.xml" 2>/dev/null || true
-      PATCHED=1
+    if [ -f "$RAMDISK/twres/ui.xml" ]; then
+      sed -i 's|<resolution width="1080" height="1920" />|<resolution width="2560" height="1600" />|' "$RAMDISK/twres/ui.xml" 2>/dev/null || true
       ui_print "Recovery screen set to 2560x1600 (tablet)"
     fi
 
     # SD card entry in recovery UI
-    if [ -f "$RDTMP/system/etc/twrp.flags" ] && ! grep -q "external_sd" "$RDTMP/system/etc/twrp.flags" 2>/dev/null; then
-      sed -i '/# Removable storage/a /external_sd\tvfat\t/dev/block/mmcblk1p1\t\tflags=fsflags=utf8;display="SD Card";storage;wipeingui;removable' "$RDTMP/system/etc/twrp.flags" 2>/dev/null || true
-      PATCHED=1
+    if [ -f "$RAMDISK/system/etc/twrp.flags" ] && ! grep -q "external_sd" "$RAMDISK/system/etc/twrp.flags" 2>/dev/null; then
+      sed -i '/# Removable storage/a /external_sd\tvfat\t/dev/block/mmcblk1p1\t\tflags=fsflags=utf8;display="SD Card";storage;wipeingui;removable' "$RAMDISK/system/etc/twrp.flags" 2>/dev/null || true
       ui_print "SD card entry added to recovery"
     fi
-
-    if [ "$PATCHED" = "1" ]; then
-      ( cd "$RDTMP" && find . | cpio -o -H newc > "$AKHOME/ramdisk-new.cpio" ) 2>/dev/null || true
-      if [ -s "$AKHOME/ramdisk-new.cpio" ]; then
-        ui_print "Recovery ramdisk repacked."
-      else
-        ui_print "WARNING: ramdisk repack failed - flashing unchanged ramdisk."
-        rm -f "$AKHOME/ramdisk-new.cpio"
-      fi
-    fi
-    rm -rf "$RDTMP"
   else
     ui_print "WARNING: could not extract recovery ramdisk - kernel-only patch."
   fi
 
+  # Pack the patched $RAMDISK and re-apply the original compression
+  repack_ramdisk;
   flash_boot;
   ui_print "Recovery partition updated: Clyra-Flip 6.6.192 + patched ramdisk."
 fi
