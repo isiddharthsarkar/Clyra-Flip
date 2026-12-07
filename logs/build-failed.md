@@ -3,7 +3,7 @@
 Log of failed GitHub Actions runs for the Clyra-Flip kernel workflow
 (`.github/workflows/build-kernel.yml`), with root causes and fixes.
 
-> Format: newest first. Each entry: run ID, date, duration, failed jobs, error, fix.
+> Format: oldest first (new entries appended at the bottom).
 
 ---
 

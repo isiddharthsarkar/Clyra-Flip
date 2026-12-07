@@ -3,7 +3,7 @@
 Log of successful GitHub Actions runs for the Clyra-Flip kernel workflow
 (`.github/workflows/build-kernel.yml`).
 
-> Format: newest first. Each entry: run ID, date, duration, jobs, release tag, notes.
+> Format: oldest first (new entries appended at the bottom).
 
 ---
 
