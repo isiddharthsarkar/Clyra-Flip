@@ -65,9 +65,13 @@ Clyra-Flip uses AnyKernel3 to patch the kernel image directly into your active b
 1. Download the Clyra-Flip zip for your device from [Releases](https://github.com/isiddharthsarkar/Clyra-Flip/releases/tag/v1.0.1).
 2. Boot your tablet into custom recovery (**TWRP** or **OrangeFox**).
 3. Select **Install** -> Choose the `.zip` file -> **Swipe to Flash**.
-4. Reboot to System.
+4. The installer clears cache/dalvik cache and **reboots to recovery** automatically.
+5. Verify the kernel version in recovery (should show `6.6.192-Clyra-Flip`), then **reboot to system manually**.
 
 > **Note**: AnyKernel3 auto-detects your device model (`ruan` vs `dizi`) automatically. No manual choices are required.
+>
+> **Bootloop Protection**: After flashing, the device reboots to recovery instead of system, so you can verify the kernel was flashed correctly before booting Android. If something went wrong, you stay in recovery instead of being trapped in a bootloop.
+> Set `CLYRA_NO_AUTO_REBOOT=1` before flashing to skip the automatic reboot-to-recovery.
 >
 > **Boot Logo Fix**: The grey screen at Mi logo during boot (~10 seconds) has been resolved. The kernel now initializes the framebuffer early to prevent the delay.
 >

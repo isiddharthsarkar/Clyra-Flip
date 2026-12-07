@@ -347,4 +347,42 @@ ui_print "     video=msm_drm:fbcon, earlycon)"
 ui_print "  Recovery kernel: Clyra-Flip 6.6.192 (not caramel 5.10)"
 ui_print "  SELinux: Strict Enforcing"
 ui_print "========================================================"
-ui_print "Reboot to system."
+
+# --- Post-install: clear cache/dalvik and reboot to recovery ---------------
+# Reboots to recovery (not system) so the user can verify the kernel was
+# flashed correctly before booting Android - prevents bootloop traps.
+# Set CLYRA_NO_AUTO_REBOOT=1 to skip the automatic reboot.
+if [ "${CLYRA_NO_AUTO_REBOOT:-0}" != "1" ]; then
+  ui_print " "
+  ui_print "Clearing cache and dalvik cache..."
+
+  # /cache (absent on some A/B devices)
+  if [ -d /cache ]; then
+    mount /cache 2>/dev/null || true
+    rm -rf /cache/* 2>/dev/null || true
+    ui_print "Cache cleared."
+  else
+    ui_print "No /cache partition (A/B device) - skipping."
+  fi
+
+  # Dalvik cache lives in /data; only reachable when /data is mounted
+  if [ -d /data/dalvik-cache ]; then
+    rm -rf /data/dalvik-cache/* 2>/dev/null || true
+    ui_print "Dalvik cache cleared."
+  else
+    ui_print "WARNING: /data not mounted (encrypted?) - dalvik cache not cleared."
+    ui_print "         Wipe manually: Wipe -> Advanced -> Dalvik/ART Cache."
+  fi
+  sync
+
+  ui_print " "
+  ui_print "Rebooting to recovery to verify the flashed kernel..."
+  ui_print "After checking, reboot to system manually."
+  ui_print " "
+  sync
+  # Small delay so the UI can show the messages before reboot
+  sleep 3
+  reboot recovery
+else
+  ui_print "Reboot to system."
+fi
