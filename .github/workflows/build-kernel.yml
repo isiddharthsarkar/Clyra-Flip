@@ -326,14 +326,14 @@ jobs:
 
   # --- RUAN: Modules — split into categories for parallel building ---
 
-  ruan-modules-net:
-    name: "RUAN: Modules net/wireless/bluetooth"
+  ruan-modules:
+    name: "RUAN: Modules (android17)"
     needs: [ruan-defconfig]
     if: >-
       github.event_name == 'workflow_dispatch' &&
       (github.event.inputs.device == 'all' || github.event.inputs.device == 'ruan')
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -350,7 +350,7 @@ jobs:
           name: ruan-config-${{ github.run_id }}
           path: out-ruan66.android17
 
-      - name: Build net/wireless/bluetooth modules for ruan
+      - name: Build modules for ruan android17
         run: |
           set -eo pipefail
           export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
@@ -364,152 +364,35 @@ jobs:
 
           make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            -j"$(nproc)" M=drivers/net M=drivers/wireless M=drivers/bluetooth M=net modules \
-            2>&1 | tee build-ruan-modules-net.log || {
-            echo "=== MODULES NET BUILD ERROR TAIL ==="
-            tail -100 build-ruan-modules-net.log
+            -j"$(nproc)" modules 2>&1 | tee build-ruan-modules.log || {
+            echo "=== MODULES BUILD ERROR TAIL ==="
+            tail -100 build-ruan-modules.log
             exit 1
           }
 
-      - name: Package ruan net modules output
-        run: |
-          set -euo pipefail
-          mkdir -p ruan-modules-net-out
-          find out-ruan66.android17 -path "*/drivers/net/*.ko" -o -path "*/drivers/wireless/*.ko" -o -path "*/drivers/bluetooth/*.ko" -o -path "*/net/*.ko" | while read -r ko; do
-            cp --parents "$ko" ruan-modules-net-out/
-          done
-          echo "Net modules packaged: $(find ruan-modules-net-out -name '*.ko' | wc -l)"
-
-      - name: Upload ruan net modules artifact
+      - name: Upload ruan modules build log
+        if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: ruan-modules-net-${{ github.run_id }}
-          path: ruan-modules-net-out/
+          name: ruan-modules-log-${{ github.run_id }}
+          path: build-ruan-modules.log
           retention-days: 14
 
-  ruan-modules-gpu:
-    name: "RUAN: Modules gpu/video/media"
-    needs: [ruan-defconfig]
-    if: >-
-      github.event_name == 'workflow_dispatch' &&
-      (github.event.inputs.device == 'all' || github.event.inputs.device == 'ruan')
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Restore AOSP Clang toolchain
-        uses: actions/cache/restore@v6
-        with:
-          path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v4
-
-      - name: Download ruan defconfig
-        uses: actions/download-artifact@v8
-        with:
-          name: ruan-config-${{ github.run_id }}
-          path: out-ruan66.android17
-
-      - name: Build gpu/video/media modules for ruan
-        run: |
-          set -eo pipefail
-          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          export PATH="$CLANG_DIR/bin:$PATH"
-          export CROSS_COMPILE=aarch64-linux-gnu-
-          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-
-          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            olddefconfig
-
-          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            -j"$(nproc)" M=drivers/gpu M=drivers/video M=drivers/media modules \
-            2>&1 | tee build-ruan-modules-gpu.log || {
-            echo "=== MODULES GPU BUILD ERROR TAIL ==="
-            tail -100 build-ruan-modules-gpu.log
-            exit 1
-          }
-
-      - name: Package ruan gpu modules output
+      - name: Package ruan modules output
         run: |
           set -euo pipefail
-          mkdir -p ruan-modules-gpu-out
-          find out-ruan66.android17 -path "*/drivers/gpu/*.ko" -o -path "*/drivers/video/*.ko" -o -path "*/drivers/media/*.ko" | while read -r ko; do
-            cp --parents "$ko" ruan-modules-gpu-out/
-          done
-          echo "GPU modules packaged: $(find ruan-modules-gpu-out -name '*.ko' | wc -l)"
+          mkdir -p ruan-modules-out/include/config
+          find out-ruan66.android17 -name "*.ko" -exec cp --parents {} ruan-modules-out/ \;
+          cp out-ruan66.android17/include/config/kernel.release ruan-modules-out/include/config/
+          echo "Modules packaged: $(find ruan-modules-out -name '*.ko' | wc -l)"
 
-      - name: Upload ruan gpu modules artifact
+      - name: Upload ruan modules artifact
         uses: actions/upload-artifact@v7
         with:
-          name: ruan-modules-gpu-${{ github.run_id }}
-          path: ruan-modules-gpu-out/
+          name: ruan-modules-${{ github.run_id }}
+          path: ruan-modules-out/
+          if-no-files-found: error
           retention-days: 14
-
-  ruan-modules-core:
-    name: "RUAN: Modules core/base/block/char"
-    needs: [ruan-defconfig]
-    if: >-
-      github.event_name == 'workflow_dispatch' &&
-      (github.event.inputs.device == 'all' || github.event.inputs.device == 'ruan')
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Restore AOSP Clang toolchain
-        uses: actions/cache/restore@v6
-        with:
-          path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v4
-
-      - name: Download ruan defconfig
-        uses: actions/download-artifact@v8
-        with:
-          name: ruan-config-${{ github.run_id }}
-          path: out-ruan66.android17
-
-      - name: Build core modules for ruan
-        run: |
-          set -eo pipefail
-          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          export PATH="$CLANG_DIR/bin:$PATH"
-          export CROSS_COMPILE=aarch64-linux-gnu-
-          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-
-          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            olddefconfig
-
-          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            -j"$(nproc)" M=drivers/base M=drivers/block M=drivers/char M=drivers/misc M=kernel M=mm M=fs M=crypto M=lib modules \
-            2>&1 | tee build-ruan-modules-core.log || {
-            echo "=== MODULES CORE BUILD ERROR TAIL ==="
-            tail -100 build-ruan-modules-core.log
-            exit 1
-          }
-
-      - name: Package ruan core modules output
-        run: |
-          set -euo pipefail
-          mkdir -p ruan-modules-core-out
-          find out-ruan66.android17 -path "*/drivers/base/*.ko" -o -path "*/drivers/block/*.ko" -o -path "*/drivers/char/*.ko" -o -path "*/drivers/misc/*.ko" -o -path "*/kernel/*.ko" -o -path "*/mm/*.ko" -o -path "*/fs/*.ko" -o -path "*/crypto/*.ko" -o -path "*/lib/*.ko" | while read -r ko; do
-            cp --parents "$ko" ruan-modules-core-out/
-          done
-          echo "Core modules packaged: $(find ruan-modules-core-out -name '*.ko' | wc -l)"
-
-      - name: Upload ruan core modules artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: ruan-modules-core-${{ github.run_id }}
-          path: ruan-modules-core-out/
-          retention-days: 14
-
-  # --- RUAN: DTBs ---
 
   ruan-dtbs:
     name: "RUAN: DTBs (android17)"
@@ -774,14 +657,14 @@ jobs:
 
   # --- DIZI: Modules — split into categories ---
 
-  dizi-modules-net:
-    name: "DIZI: Modules net/wireless/bluetooth"
+  dizi-modules:
+    name: "DIZI: Modules (android17)"
     needs: [dizi-defconfig]
     if: >-
       github.event_name == 'workflow_dispatch' &&
       (github.event.inputs.device == 'all' || github.event.inputs.device == 'dizi')
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -798,7 +681,7 @@ jobs:
           name: dizi-config-${{ github.run_id }}
           path: out-dizi66.android17
 
-      - name: Build net/wireless/bluetooth modules for dizi
+      - name: Build modules for dizi android17
         run: |
           set -eo pipefail
           export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
@@ -812,152 +695,35 @@ jobs:
 
           make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            -j"$(nproc)" M=drivers/net M=drivers/wireless M=drivers/bluetooth M=net modules \
-            2>&1 | tee build-dizi-modules-net.log || {
-            echo "=== MODULES NET BUILD ERROR TAIL ==="
-            tail -100 build-dizi-modules-net.log
+            -j"$(nproc)" modules 2>&1 | tee build-dizi-modules.log || {
+            echo "=== MODULES BUILD ERROR TAIL ==="
+            tail -100 build-dizi-modules.log
             exit 1
           }
 
-      - name: Package dizi net modules output
-        run: |
-          set -euo pipefail
-          mkdir -p dizi-modules-net-out
-          find out-dizi66.android17 -path "*/drivers/net/*.ko" -o -path "*/drivers/wireless/*.ko" -o -path "*/drivers/bluetooth/*.ko" -o -path "*/net/*.ko" | while read -r ko; do
-            cp --parents "$ko" dizi-modules-net-out/
-          done
-          echo "Net modules packaged: $(find dizi-modules-net-out -name '*.ko' | wc -l)"
-
-      - name: Upload dizi net modules artifact
+      - name: Upload dizi modules build log
+        if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: dizi-modules-net-${{ github.run_id }}
-          path: dizi-modules-net-out/
+          name: dizi-modules-log-${{ github.run_id }}
+          path: build-dizi-modules.log
           retention-days: 14
 
-  dizi-modules-gpu:
-    name: "DIZI: Modules gpu/video/media"
-    needs: [dizi-defconfig]
-    if: >-
-      github.event_name == 'workflow_dispatch' &&
-      (github.event.inputs.device == 'all' || github.event.inputs.device == 'dizi')
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Restore AOSP Clang toolchain
-        uses: actions/cache/restore@v6
-        with:
-          path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v4
-
-      - name: Download dizi defconfig
-        uses: actions/download-artifact@v8
-        with:
-          name: dizi-config-${{ github.run_id }}
-          path: out-dizi66.android17
-
-      - name: Build gpu/video/media modules for dizi
-        run: |
-          set -eo pipefail
-          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          export PATH="$CLANG_DIR/bin:$PATH"
-          export CROSS_COMPILE=aarch64-linux-gnu-
-          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-
-          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            olddefconfig
-
-          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            -j"$(nproc)" M=drivers/gpu M=drivers/video M=drivers/media modules \
-            2>&1 | tee build-dizi-modules-gpu.log || {
-            echo "=== MODULES GPU BUILD ERROR TAIL ==="
-            tail -100 build-dizi-modules-gpu.log
-            exit 1
-          }
-
-      - name: Package dizi gpu modules output
+      - name: Package dizi modules output
         run: |
           set -euo pipefail
-          mkdir -p dizi-modules-gpu-out
-          find out-dizi66.android17 -path "*/drivers/gpu/*.ko" -o -path "*/drivers/video/*.ko" -o -path "*/drivers/media/*.ko" | while read -r ko; do
-            cp --parents "$ko" dizi-modules-gpu-out/
-          done
-          echo "GPU modules packaged: $(find dizi-modules-gpu-out -name '*.ko' | wc -l)"
+          mkdir -p dizi-modules-out/include/config
+          find out-dizi66.android17 -name "*.ko" -exec cp --parents {} dizi-modules-out/ \;
+          cp out-dizi66.android17/include/config/kernel.release dizi-modules-out/include/config/
+          echo "Modules packaged: $(find dizi-modules-out -name '*.ko' | wc -l)"
 
-      - name: Upload dizi gpu modules artifact
+      - name: Upload dizi modules artifact
         uses: actions/upload-artifact@v7
         with:
-          name: dizi-modules-gpu-${{ github.run_id }}
-          path: dizi-modules-gpu-out/
+          name: dizi-modules-${{ github.run_id }}
+          path: dizi-modules-out/
+          if-no-files-found: error
           retention-days: 14
-
-  dizi-modules-core:
-    name: "DIZI: Modules core/base/block/char"
-    needs: [dizi-defconfig]
-    if: >-
-      github.event_name == 'workflow_dispatch' &&
-      (github.event.inputs.device == 'all' || github.event.inputs.device == 'dizi')
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Restore AOSP Clang toolchain
-        uses: actions/cache/restore@v6
-        with:
-          path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v4
-
-      - name: Download dizi defconfig
-        uses: actions/download-artifact@v8
-        with:
-          name: dizi-config-${{ github.run_id }}
-          path: out-dizi66.android17
-
-      - name: Build core modules for dizi
-        run: |
-          set -eo pipefail
-          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          export PATH="$CLANG_DIR/bin:$PATH"
-          export CROSS_COMPILE=aarch64-linux-gnu-
-          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-
-          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            olddefconfig
-
-          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            -j"$(nproc)" M=drivers/base M=drivers/block M=drivers/char M=drivers/misc M=kernel M=mm M=fs M=crypto M=lib modules \
-            2>&1 | tee build-dizi-modules-core.log || {
-            echo "=== MODULES CORE BUILD ERROR TAIL ==="
-            tail -100 build-dizi-modules-core.log
-            exit 1
-          }
-
-      - name: Package dizi core modules output
-        run: |
-          set -euo pipefail
-          mkdir -p dizi-modules-core-out
-          find out-dizi66.android17 -path "*/drivers/base/*.ko" -o -path "*/drivers/block/*.ko" -o -path "*/drivers/char/*.ko" -o -path "*/drivers/misc/*.ko" -o -path "*/kernel/*.ko" -o -path "*/mm/*.ko" -o -path "*/fs/*.ko" -o -path "*/crypto/*.ko" -o -path "*/lib/*.ko" | while read -r ko; do
-            cp --parents "$ko" dizi-modules-core-out/
-          done
-          echo "Core modules packaged: $(find dizi-modules-core-out -name '*.ko' | wc -l)"
-
-      - name: Upload dizi core modules artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: dizi-modules-core-${{ github.run_id }}
-          path: dizi-modules-core-out/
-          retention-days: 14
-
-  # --- DIZI: DTBs ---
 
   dizi-dtbs:
     name: "DIZI: DTBs (android17)"
@@ -1036,7 +802,7 @@ jobs:
 
   verify-ruan:
     name: "Verify: RUAN build outputs"
-    needs: [ruan-image, ruan-modules-net, ruan-modules-gpu, ruan-modules-core, ruan-dtbs]
+    needs: [ruan-image, ruan-modules, ruan-dtbs]
     if: >-
       github.event_name == 'workflow_dispatch' &&
       (github.event.inputs.device == 'all' || github.event.inputs.device == 'ruan')
@@ -1075,7 +841,7 @@ jobs:
 
   verify-dizi:
     name: "Verify: DIZI build outputs"
-    needs: [dizi-image, dizi-modules-net, dizi-modules-gpu, dizi-modules-core, dizi-dtbs]
+    needs: [dizi-image, dizi-modules, dizi-dtbs]
     if: >-
       github.event_name == 'workflow_dispatch' &&
       (github.event.inputs.device == 'all' || github.event.inputs.device == 'dizi')
