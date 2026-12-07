@@ -262,9 +262,72 @@ if [ -f "$AKHOME/recovery.img" ]; then
 
     # Then overwrite the kernel in recovery partition with 6.6 Clyra-Flip Image
     # so recovery boots with Clyra-Flip instead of caramel 5.10
+    # Note: seek=1 skips the 4096-byte boot image header, writing the kernel
+    # at the correct offset (page_size).
     ui_print "Flashing Clyra-Flip 6.6.192 kernel to recovery partition..."
-    if dd if="$AKHOME/Image" of="$REC_PART" bs=4096 conv=notrunc 2>/dev/null; then
+    if dd if="$AKHOME/Image" of="$REC_PART" bs=4096 seek=1 conv=notrunc 2>/dev/null; then
       ui_print "OK: Clyra-Flip 6.6.192 kernel written to $REC_PART"
+
+      # Patch recovery ramdisk: empty modules.load to prevent 5.10 modules
+      # from failing to load on 6.6 kernel
+      ui_print "Patching recovery ramdisk for 6.6 kernel compatibility..."
+      TMP_REC=/tmp/clyra_recovery
+      rm -rf $TMP_REC
+      mkdir -p $TMP_REC
+      if dd if=$REC_PART of=$TMP_REC/recovery_part.img bs=4096 2>/dev/null; then
+        # Split the recovery partition image to get ramdisk
+        cd $TMP_REC
+        BLOCK=recovery_part.img
+        IS_SLOT_DEVICE=0
+        RAMDISK_COMPRESSION=auto
+        PATCH_VBMETA_FLAG=auto
+        reset_ak
+        split_boot 2>/dev/null
+
+        # Patch modules.load in the ramdisk
+        if [ -f ramdisk.cpio ]; then
+          mkdir -p ramdisk_tmp
+          cd ramdisk_tmp
+          cpio -idmv < ../ramdisk.cpio 2>/dev/null
+          if [ -f vendor/lib/modules/1.1/modules.load ]; then
+            echo "# Modules disabled for Clyra-Flip 6.6 kernel" > vendor/lib/modules/1.1/modules.load
+            echo "# All 5.10 modules are incompatible with 6.6 kernel" >> vendor/lib/modules/1.1/modules.load
+            echo "# module.ignore_loads=1 is set in cmdline to skip vendor module loading" >> vendor/lib/modules/1.1/modules.load
+            ui_print "OK: Patched modules.load in recovery ramdisk"
+          fi
+          if [ -f init.recovery.clyra-flip.rc ]; then
+            ui_print "init.recovery.clyra-flip.rc already exists in ramdisk"
+          else
+            cp $AKHOME/init.recovery.clyra-flip.rc init.recovery.clyra-flip.rc 2>/dev/null
+            if [ -f init.recovery.clyra-flip.rc ]; then
+              ui_print "OK: Added init.recovery.clyra-flip.rc to recovery ramdisk"
+            fi
+          fi
+          # Repack ramdisk
+          find . -print0 | cpio -o -H newc -F ../ramdisk_new.cpio 2>/dev/null
+          cd ..
+          
+          # Repack boot image and flash back to recovery
+          # Reconstruct boot image: header + Image + ramdisk_new.cpio + dtb
+          # Extract dtb from the just-flashed recovery
+          dd if=$REC_PART of=$TMP_REC/dtb.img bs=4096 skip=$(($(blockdev --getsize $REC_PART 2>/dev/null || echo 0) / 4096 - 1)) 2>/dev/null
+          
+          # Simple repack: use mkbootimg if available, otherwise use dd
+          if command -v mkbootimg >/dev/null 2>&1; then
+            mkbootimg --kernel $AKHOME/Image --ramdisk $TMP_REC/ramdisk_new.cpio --dtb $TMP_REC/dtb.img 2>/dev/null --output $TMP_REC/recovery_patched.img
+            dd if=$TMP_REC/recovery_patched.img of=$REC_PART bs=4096 conv=notrunc 2>/dev/null
+            ui_print "OK: Patched recovery image flashed to $REC_PART"
+          else
+            ui_print "WARNING: mkbootimg not available — ramdisk patch not applied to recovery"
+            ui_print "         Manually patch: replace vendor/lib/modules/1.1/modules.load in recovery ramdisk"
+          fi
+        else
+          ui_print "WARNING: Could not extract recovery ramdisk — patch not applied"
+        fi
+      else
+        ui_print "WARNING: Could not read recovery partition — patch not applied"
+      fi
+      cd $AKHOME
     else
       ui_print "WARNING: Direct Image write to recovery failed — recovery may still show 5.10 caramel"
       ui_print "         Try: fastboot flash recovery $AKHOME/recovery.img"

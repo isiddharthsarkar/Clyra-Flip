@@ -1,0 +1,19 @@
+# Clyra-Flip 6.6.192 Recovery Init
+# Adds support for Clyra-Flip 6.6 kernel in OrangeFox recovery
+#
+
+on early-init
+    # Disable 5.10 vendor module loading - incompatible with 6.6 kernel
+    write /proc/sys/kernel/modules_disabled 1
+    setprop module.ignore_loads 1
+
+on init
+    # Set kernel version property for recovery UI
+    setprop ro.clyra.flip.version 6.6.192-Clyra-Flip
+    setprop ro.clyra.flip.kernel 6.6
+
+on fs
+    # Ensure recovery can access 6.6 kernel modules path if needed
+    mkdir /vendor/lib/modules/1.1 0755 root root
+    # Create empty modules.load to prevent 5.10 module loading
+    write /vendor/lib/modules/1.1/modules.load "# Clyra-Flip 6.6 - no 5.10 modules"

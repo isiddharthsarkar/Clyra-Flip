@@ -283,12 +283,18 @@ These are applied to both `boot` and `vendor_boot` partitions via cmdline patchi
 ### Recovery Kernel (No More 5.10 Caramel in Recovery)
 
 OrangeFox R11.3 recovery image contains a stock 5.10 caramel kernel. When flashing the Clyra-Flip zip:
+
 1. The OrangeFox recovery structure (ramdisk, DTB) is flashed to recovery partition
 2. The 6.6 Clyra-Flip `Image` is then written directly to the recovery partition
-3. This overwrites the 5.10 kernel — recovery now boots with Clyra-Flip 6.6.192
+3. **The 5.10 kernel is overwritten** — recovery now boots with Clyra-Flip 6.6.192
+4. **Recovery ramdisk is patched**: `vendor/lib/modules/1.1/modules.load` is emptied to prevent
+   5.10 modules from failing to load on the 6.6 kernel. `init.recovery.clyra-flip.rc` is added
+   to set `module.ignore_loads=1` and report the correct kernel version.
 
 If direct Image write to recovery fails, the fallback is:
 ```
+fastboot flash recovery OrangeFox-R11.3-recovery.img
+# Then flash Clyra-Flip kernel to recovery partition:
 fastboot flash recovery Image.ruan.android17   # or Image.dizi.android17
 ```
 
