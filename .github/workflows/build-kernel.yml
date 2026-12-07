@@ -64,7 +64,7 @@ jobs:
         id: clang-cache
         with:
           path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v1
+          key: clyra-clang-v2
 
       - name: Install build dependencies
         run: |
@@ -76,7 +76,7 @@ jobs:
             dwarves xz-utils tar gzip unzip zip python3 \
             gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi rsync file make gcc
 
-      - name: Setup Clang toolchain (Proton first, AOSP fallback)
+      - name: Setup Clang toolchain (AOSP r522817, r416183b fallback)
         id: clang-dir
         run: |
           set -euo pipefail
@@ -90,40 +90,32 @@ jobs:
             rm -rf "$CLANG_DIR"
             mkdir -p "$CLANG_DIR"
 
-            # --- Try Proton Clang first ---
-            PROTON_URL="https://github.com/kdrag0n/proton-clang/releases/download/20240624/proton-clang-20240624.tar.gz"
-            echo "Trying Proton Clang: $PROTON_URL"
-            TMP_TAR="$(mktemp /tmp/clang-proton.XXXXXX.tar.gz)"
-            trap 'rm -f "$TMP_TAR"' EXIT
-            if curl -fsSL --retry 3 --retry-delay 5 "$PROTON_URL" -o "$TMP_TAR" && \
-               tar -xzf "$TMP_TAR" -C "$CLANG_DIR" && \
-               [ -x "$CLANG_DIR/bin/clang" ] && [ -x "$CLANG_DIR/bin/ld.lld" ]; then
-              echo "Proton Clang extracted successfully."
-            else
-              echo "Proton Clang unavailable; falling back to AOSP Clang r563880c..."
+            # NOTE: Proton Clang (kdrag0n/proton-clang) publishes no prebuilt
+            # toolchain assets - only source - so it cannot be downloaded here.
+            # Primary: AOSP clang r522817 (Android 15 tag, much newer than r416183b)
+            URL1="https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/tags/android-15.0.0_r1/clang-r522817.tar.gz"
+            # Fallback: AOSP clang r416183b (older, known-good GKI compiler)
+            URL2="https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/tags/android-12.1.0_r27/clang-r416183b.tar.gz"
+
+            for url in "$URL1" "$URL2"; do
+              echo "Trying clang toolchain: $url"
+              TMP_TAR="$(mktemp /tmp/clang.XXXXXX.tar.gz)"
+              if curl -fsSL --retry 3 --retry-delay 5 "$url" -o "$TMP_TAR" && \
+                 tar -xzf "$TMP_TAR" -C "$CLANG_DIR" && \
+                 [ -x "$CLANG_DIR/bin/clang" ] && [ -x "$CLANG_DIR/bin/ld.lld" ]; then
+                echo "Clang toolchain extracted successfully."
+                rm -f "$TMP_TAR"
+                break
+              fi
+              rm -f "$TMP_TAR"
               rm -rf "$CLANG_DIR"
               mkdir -p "$CLANG_DIR"
-
-              AOSP_CLANG_URL="https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/tags/android-14.0.0_r1/clang-r563880c.tar.gz"
-              echo "Trying AOSP Clang: $AOSP_CLANG_URL"
-              TMP_TAR2="$(mktemp /tmp/clang-aosp.XXXXXX.tar.gz)"
-              if curl -fsSL --retry 3 --retry-delay 5 "$AOSP_CLANG_URL" -o "$TMP_TAR2" && \
-                 tar -xzf "$TMP_TAR2" -C "$CLANG_DIR" && \
-                 [ -x "$CLANG_DIR/bin/clang" ] && [ -x "$CLANG_DIR/bin/ld.lld" ]; then
-                echo "AOSP Clang r563880c extracted successfully."
-              else
-                echo "ERROR: Neither Proton Clang nor AOSP Clang r563880c could be downloaded!"
-                echo "Ubuntu clang is NOT supported for this kernel build."
-                exit 1
-              fi
-              rm -f "$TMP_TAR2"
-            fi
-            rm -f "$TMP_TAR"
-            trap - EXIT
+            done
           fi
 
           [ -x "$CLANG_DIR/bin/clang" ] && [ -x "$CLANG_DIR/bin/ld.lld" ] || {
             echo "ERROR: No working clang toolchain found!"
+            echo "Ubuntu clang is NOT supported for this kernel build."
             exit 1
           }
           echo "clang-dir=$CLANG_DIR" >> "$GITHUB_OUTPUT"
@@ -138,7 +130,7 @@ jobs:
         continue-on-error: true
         with:
           path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v1
+          key: clyra-clang-v2
 
   # ============================================================================
   # SECTION 2: RUAN DIVISION
@@ -161,7 +153,7 @@ jobs:
         id: clang-cache
         with:
           path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v1
+          key: clyra-clang-v2
 
       - name: Ensure AOSP Clang toolchain
         run: |
@@ -225,7 +217,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v1
+          key: clyra-clang-v2
 
       - name: Download ruan defconfig
         uses: actions/download-artifact@v8
@@ -279,7 +271,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v1
+          key: clyra-clang-v2
 
       - name: Download ruan defconfig
         uses: actions/download-artifact@v8
@@ -348,7 +340,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v1
+          key: clyra-clang-v2
 
       - name: Download ruan defconfig
         uses: actions/download-artifact@v8
@@ -409,7 +401,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v1
+          key: clyra-clang-v2
 
       - name: Download ruan defconfig
         uses: actions/download-artifact@v8
@@ -470,7 +462,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v1
+          key: clyra-clang-v2
 
       - name: Download ruan defconfig
         uses: actions/download-artifact@v8
@@ -533,7 +525,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v1
+          key: clyra-clang-v2
 
       - name: Download ruan defconfig
         uses: actions/download-artifact@v8
@@ -609,7 +601,7 @@ jobs:
         id: clang-cache
         with:
           path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v1
+          key: clyra-clang-v2
 
       - name: Ensure AOSP Clang toolchain
         run: |
@@ -673,7 +665,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v1
+          key: clyra-clang-v2
 
       - name: Download dizi defconfig
         uses: actions/download-artifact@v8
@@ -727,7 +719,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v1
+          key: clyra-clang-v2
 
       - name: Download dizi defconfig
         uses: actions/download-artifact@v8
@@ -796,7 +788,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v1
+          key: clyra-clang-v2
 
       - name: Download dizi defconfig
         uses: actions/download-artifact@v8
@@ -857,7 +849,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v1
+          key: clyra-clang-v2
 
       - name: Download dizi defconfig
         uses: actions/download-artifact@v8
@@ -918,7 +910,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v1
+          key: clyra-clang-v2
 
       - name: Download dizi defconfig
         uses: actions/download-artifact@v8
@@ -981,7 +973,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v1
+          key: clyra-clang-v2
 
       - name: Download dizi defconfig
         uses: actions/download-artifact@v8
