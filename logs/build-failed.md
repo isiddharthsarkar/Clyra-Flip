@@ -240,3 +240,42 @@ make[1]: *** [/home/runner/work/Clyra-Flip/Clyra-Flip/Makefile:252: __sub-make] 
 make[2]: *** [/home/runner/work/Clyra-Flip/Clyra-Flip/Makefile:1273: vmlinux] Error 2
 make[3]: *** [../scripts/Makefile.vmlinux:37: vmlinux] Error 1
 ```
+
+---
+
+## Run 47850884314 - 2026-12-07 15:36 UTC (failure)
+
+- Commit: `b6dc12cdc9da0e47b544f21f7c0cd72eb689e9c4`
+- Trigger: workflow_dispatch
+- Run: https://github.com/isiddharthsarkar/Clyra-Flip/actions/runs/47850884314
+
+### Failed jobs / errors
+
+```
+ld.lld: error: too many errors emitted, stopping now (use --error-limit=0 to see all errors)
+ld.lld: error: undefined symbol: coresight_get_platform_data
+ld.lld: error: undefined symbol: coresight_register
+ld.lld: error: undefined symbol: coresight_unregister
+ld.lld: error: undefined symbol: get_hw_country_version
+ld.lld: error: undefined symbol: gh_panic_notifier_register
+ld.lld: error: undefined symbol: gh_register_vm_notifier
+ld.lld: error: undefined symbol: gh_unregister_vm_notifier
+ld.lld: error: undefined symbol: mi_display_pwrkey_callback_set
+ld.lld: error: undefined symbol: qcom_icc_debug_register
+ld.lld: error: undefined symbol: qcom_icc_debug_unregister
+ld.lld: error: undefined symbol: qcom_pmu_event_supported
+ld.lld: error: undefined symbol: qcom_pmu_read
+ld.lld: error: undefined symbol: xhci_sideband_add_endpoint
+ld.lld: error: undefined symbol: xhci_sideband_create_interrupter
+ld.lld: error: undefined symbol: xhci_sideband_get_endpoint_buffer
+ld.lld: error: undefined symbol: xhci_sideband_get_event_buffer
+ld.lld: error: undefined symbol: xhci_sideband_register
+ld.lld: error: undefined symbol: xhci_sideband_remove_endpoint
+ld.lld: error: undefined symbol: xhci_sideband_remove_interrupter
+ld.lld: error: undefined symbol: xhci_sideband_stop_endpoint
+ld.lld: error: undefined symbol: xhci_sideband_unregister
+make: *** [Makefile:252: __sub-make] Error 2
+make[1]: *** [/home/runner/work/Clyra-Flip/Clyra-Flip/Makefile:252: __sub-make] Error 2
+make[2]: *** [/home/runner/work/Clyra-Flip/Clyra-Flip/Makefile:1273: vmlinux] Error 2
+make[3]: *** [../scripts/Makefile.vmlinux:37: vmlinux] Error 1
+```
