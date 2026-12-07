@@ -291,6 +291,19 @@ OrangeFox R11.3 recovery image contains a stock 5.10 caramel kernel. When flashi
    5.10 modules from failing to load on the 6.6 kernel. `init.recovery.clyra-flip.rc` is added
    to set `module.ignore_loads=1` and report the correct kernel version.
 
+### Dual-Device Recovery Support (RUAN + DIZI)
+
+The patched recovery supports **both** RUAN (Redmi Pad Pro 5G / POCO Pad 5G) and DIZI
+(Redmi Pad Pro WiFi / POCO Pad WiFi) on the shared SM7435 "parrot" platform:
+
+| Patch | Before | After |
+| :--- | :--- | :--- |
+| Product device | `dizi` | `parrot` (platform name, both devices) |
+| Product name | `fox_dizi` | `fox_parrot` |
+| Fingerprint device | `dizi` | `parrot` |
+| Runtime detection | None | `init.recovery.clyra-flip.rc` checks modem partition: present → RUAN (5G), absent → DIZI (WiFi) |
+| Kernel version props | None | `ro.clyra.flip.version=6.6.192-Clyra-Flip` |
+
 If direct Image write to recovery fails, the fallback is:
 ```
 fastboot flash recovery OrangeFox-R11.3-recovery.img
