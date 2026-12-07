@@ -112,16 +112,9 @@ jobs:
                  [ -x "$CLANG_DIR/bin/clang" ] && [ -x "$CLANG_DIR/bin/ld.lld" ]; then
                 echo "AOSP Clang r563880c extracted successfully."
               else
-                echo "AOSP tarball unavailable; installing system clang/llvm/lld fallback..."
-                rm -rf "$CLANG_DIR"
-                mkdir -p "$CLANG_DIR/bin"
-                sudo apt-get update -qq
-                sudo apt-get install -y clang llvm lld
-                for tool in clang clang++ ld.lld llvm-ar llvm-nm llvm-objcopy llvm-objdump llvm-readelf llvm-strip; do
-                  if TOOL_PATH="$(command -v "$tool" 2>/dev/null)"; then
-                    ln -sf "$TOOL_PATH" "$CLANG_DIR/bin/$tool"
-                  fi
-                done
+                echo "ERROR: Neither Proton Clang nor AOSP Clang r563880c could be downloaded!"
+                echo "Ubuntu clang is NOT supported for this kernel build."
+                exit 1
               fi
               rm -f "$TMP_TAR2"
             fi
