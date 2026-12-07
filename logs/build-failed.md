@@ -202,3 +202,41 @@ make[3]: *** [../scripts/Makefile.vmlinux_o:62: vmlinux.o] Error 1
 ```
 No error lines captured (run may have been cancelled before failing steps).
 ```
+
+---
+
+## Run 47843152180 - 2026-12-07 14:55 UTC (failure)
+
+- Commit: `7186585233c838d776d1cdbb81ba93973360e17a`
+- Trigger: workflow_dispatch
+- Run: https://github.com/isiddharthsarkar/Clyra-Flip/actions/runs/47843152180
+
+### Failed jobs / errors
+
+```
+ld.lld: error: too many errors emitted, stopping now (use --error-limit=0 to see all errors)
+ld.lld: error: undefined symbol: audio_prm_set_lpass_clk_cfg
+ld.lld: error: undefined symbol: digital_cdc_rsc_mgr_hw_vote_disable
+ld.lld: error: undefined symbol: digital_cdc_rsc_mgr_hw_vote_enable
+ld.lld: error: undefined symbol: ipa3_eth_debugfs_add_node
+ld.lld: error: undefined symbol: lpass_cdc_info_create_codec_entry
+ld.lld: error: undefined symbol: lpass_cdc_register_wake_irq
+ld.lld: error: undefined symbol: lpass_cdc_set_port_map
+ld.lld: error: undefined symbol: msm_cdc_pinctrl_select_active_state
+ld.lld: error: undefined symbol: msm_cdc_pinctrl_select_sleep_state
+ld.lld: error: undefined symbol: msm_cdc_pinctrl_set_wakeup_capable
+ld.lld: error: undefined symbol: snd_event_master_deregister
+ld.lld: error: undefined symbol: snd_event_master_register
+ld.lld: error: undefined symbol: snd_event_mstr_add_client
+ld.lld: error: undefined symbol: snd_event_notify
+ld.lld: error: undefined symbol: wcd937x_mbhc_hs_detect
+ld.lld: error: undefined symbol: wcd938x_mbhc_hs_detect
+ld.lld: error: undefined symbol: wsa881x_codec_info_create_codec_entry
+ld.lld: error: undefined symbol: wsa881x_set_channel_map
+ld.lld: error: undefined symbol: wsa883x_codec_info_create_codec_entry
+ld.lld: error: undefined symbol: wsa883x_set_channel_map
+make: *** [Makefile:252: __sub-make] Error 2
+make[1]: *** [/home/runner/work/Clyra-Flip/Clyra-Flip/Makefile:252: __sub-make] Error 2
+make[2]: *** [/home/runner/work/Clyra-Flip/Clyra-Flip/Makefile:1273: vmlinux] Error 2
+make[3]: *** [../scripts/Makefile.vmlinux:37: vmlinux] Error 1
+```
