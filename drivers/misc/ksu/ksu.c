@@ -396,6 +396,13 @@ int __init ksu_init(void)
 		goto destroy_class;
 	}
 
+	/* Register susfs filesystem */
+	ret = ksu_susfs_register();
+	if (ret < 0) {
+		pr_err("failed to register susfs filesystem\n");
+		goto destroy_class;
+	}
+
 	/* Create proc entries */
 	ksu_proc_dir = proc_mkdir("ksu", NULL);
 	if (ksu_proc_dir) {
@@ -407,6 +414,8 @@ int __init ksu_init(void)
 	return 0;
 
 destroy_class:
+	if (ksu_device && !IS_ERR(ksu_device))
+		device_destroy(ksu_class, ksu_dev_t);
 	class_destroy(ksu_class);
 del_cdev:
 	cdev_del(&ksu_cdev);

@@ -178,6 +178,34 @@ Each division builds in parallel. The Head Executive collects all deliverables, 
 | **Kernel misidentification** | caramel 5.10 flashed instead of Clyra-Flip | Version verification in anykernel.sh blocks wrong kernel |
 | **5.10 vendor module conflicts** | Incompatible ROM modules loaded on 6.6 kernel | Added `module.ignore_loads=1` cmdline |
 | **Slot detection failure** | `Unable to determine active slot` | Added `bootctl get-current-slot` fallback |
+| **KSU susfs not registered** | `ksu_susfs_register()` never called in `ksu_init()` — susfs compiled but inactive | Added `ksu_susfs_register()` call with error handling |
+| **KSU Makefile susfs target** | `susfs-y := susfs.o` looked for `susfs/susfs.o` subdirectory; build failed | Changed to `obj-$(CONFIG_KERNEL_SU) += ksu.o susfs.o` |
+| **KSU class_destroy failure** | `destroy_class` error path called `class_destroy()` without `device_destroy()` first | Added `device_destroy()` before `class_destroy()` |
+| **CONFIG_MODULE_SIG_ALL=y** | Forced all modules signed, breaking stock vendor module compatibility | Removed; uses `module.ignore_loads=1` cmdline instead (matches noble6/toffee) |
+| **CONFIG_PANIC_ON_OOPS** | Not set — kernel could continue on oops | Added `CONFIG_PANIC_ON_OOPS=y` and `CONFIG_PANIC_TIMEOUT=-1` (matches noble6/toffee) |
+| **GitHub Actions auto-versioning** | Release tag hardcoded to `v1.0.1`; no changelog history | Auto-increments `v1.0.1 → v1.0.2 → v1.0.3…` and aggregates previous release notes under `## Previous Builds` |
+
+---
+
+## Reference Sources (noble6/toffee)
+
+The following upstream reference trees were used to validate and fix this kernel:
+
+| Repository | Branch | Purpose |
+| :--- | :--- | :--- |
+| [noble6/kernel_xiaomi_ruan-6.6](https://github.com/noble6/kernel_xiaomi_ruan-6.6) | `axion` | Base Linux 6.6 kernel for ruan (SM7435 "parrot") |
+| [noble6/toffee_kernel_xiaomi_ruan](https://github.com/noble6/toffee_kernel_xiaomi_ruan) | `main` | Same base + KernelSU Next v3.4.2 + SUSFS built-in |
+| [noble6/device_xiaomi_ruan-6.6](https://github.com/noble6/device_xiaomi_ruan-6.6) | `axion` | Device tree, BoardConfig, vendor blobs |
+| [noble6/device_xiaomi_ruan-kernel-6.6](https://github.com/noble6/device_xiaomi_ruan-kernel-6.6) | — | Stock vendor_dlkm modules, prebuilt 6.6 Image/dtb |
+| [noble6/vendor_xiaomi_ruan-6.6](https://github.com/noble6/vendor_xiaomi_ruan-6.6) | — | Vendor blobs (HyperOS OS3.0.303.0.WFSMIXM Global) |
+
+Config and build changes were cross-checked against noble6's `ruan_defconfig` and `toffee/anykernel.sh`. Notably:
+
+- `CONFIG_MODULE_SIG_ALL` is intentionally **not set** (noble6 uses `module.ignore_loads=1` cmdline instead)
+- `CONFIG_PANIC_ON_OOPS=y` and `CONFIG_PANIC_TIMEOUT=-1` match noble6's approach
+- `flashable/anykernel.sh` already matches noble6/toffee's `toffee/anykernel.sh` (`do.modules=0`, `getprop` → `/proc/bootconfig` → `bootctl` fallback chain, `module.ignore_loads=1`, two-stage flashing)
+
+**Known issue** (present in both noble6/toffee and Clyra-Flip): a short grey screen at the Mi logo during boot (~10 seconds). Cosmetic only, harmless. Already mitigated in v1.0.1 via early framebuffer initialization.
 
 ---
 
