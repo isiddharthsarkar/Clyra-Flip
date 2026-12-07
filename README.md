@@ -242,37 +242,12 @@ All options are built-in (`=y`) so recovery can use them without module loading.
 - **Display**: Now supported with `CONFIG_DRM_MSM=y`, `CONFIG_DRM_MSM_DPU=y`, `CONFIG_DRM_PANEL=y`, `CONFIG_DRM_MIPI_DSI=y`.
 - **Grey screen at Mi logo**: Cosmetic only (~10 seconds), addressed via early framebuffer init.
 
-### GitHub Actions: Releasing with OrangeFox Recovery
+### GitHub Actions: Release Pipeline
 
-The GitHub Actions workflow (`build-kernel.yml`) supports publishing the OrangeFox R11.3 recovery image alongside kernel zips:
+The GitHub Actions workflow (`build-kernel.yml`) builds and releases RUAN and DIZI kernel zips independently:
 
-**Workflow input:** `orangefox_recovery_url` (optional string)
-
-Provide a direct download URL to your OrangeFox-R11.3-recovery.img when triggering the workflow. The head-executive job will:
-1. Download the recovery image from the URL
-2. Include it as a release asset (`OrangeFox-R11.3-recovery.img`)
-3. Document flashing instructions in the release notes
-
-**Example workflow_dispatch:**
-```yaml
-# Trigger via GitHub Actions UI or API with:
-#   device: all
-#   upload_release: true
-#   orangefox_recovery_url: https://example.com/OrangeFox-R11.3-recovery.img
-```
-
-**Combined flashable zip:**
-When the recovery image is included in the release, the kernel zip's `anykernel.sh` automatically:
-1. Flashes the OrangeFox recovery structure (ramdisk, dtb, etc.) to the recovery partition
-2. **Overwrites the recovery kernel with Clyra-Flip 6.6.192** — so booting to recovery shows Clyra-Flip 6.6.192, not caramel 5.10
-3. Applies early framebuffer init cmdline parameters to prevent bootlogo grey screen
-
-You can also flash manually:
-```
-fastboot flash recovery OrangeFox-R11.3-recovery.img
-# Then flash Clyra-Flip kernel to recovery partition:
-fastboot flash recovery Image.ruan.android17   # or Image.dizi.android17
-```
+- `release-ruan` and `release-dizi` run as separate jobs — a DIZI failure does not block the RUAN release
+- Each release auto-increments its version tag (`v1.0.1 → v1.0.2 → …`) and appends previous changelogs under `## Previous Builds`
 
 ### Bootlogo Fix (Mi Logo Grey Screen)
 
@@ -288,18 +263,30 @@ These are applied to both `boot` and `vendor_boot` partitions via cmdline patchi
 
 ### Recovery Kernel (No More 5.10 Caramel in Recovery)
 
-OrangeFox R11.3 recovery image contains a stock 5.10 caramel kernel. When flashing the Clyra-Flip zip:
+The recovery partition is patched **in place** at flash time — no large binary is stored in the repo. When flashing the Clyra-Flip zip, `anykernel.sh`:
 
-1. The OrangeFox recovery structure (ramdisk, DTB) is flashed to recovery partition
-2. The 6.6 Clyra-Flip `Image` is then written directly to the recovery partition
-3. **The 5.10 kernel is overwritten** — recovery now boots with Clyra-Flip 6.6.192
-4. **Recovery ramdisk is patched**: `vendor/lib/modules/1.1/modules.load` is emptied to prevent
-   5.10 modules from failing to load on the 6.6 kernel. `init.recovery.clyra-flip.rc` is added
-   to set `module.ignore_loads=1` and report the correct kernel version.
+1. Extracts the recovery already on the device (`split_boot`)
+2. **Swaps the kernel** for the 6.6 Clyra-Flip `Image` — recovery boots with Clyra-Flip 6.6.192, not caramel 5.10
+3. **Patches the ramdisk**:
+   - `vendor/lib/modules/1.1/modules.load` emptied (5.10 modules won't load on 6.6)
+   - `init.recovery.clyra-flip.rc` added (`module.ignore_loads=1`, version props)
+   - Device naming `dizi` → `parrot` (platform name shared by both)
+   - Screen resolution `1080x1920` → `2560x1600` (tablet landscape)
+   - SD card entry added to `twrp.flags`
+4. Repacks and flashes the patched recovery back
+
+Because the patch is applied to whatever recovery is on the device, it works for both RUAN and DIZI and stays current with the installed OrangeFox.
+
+If the automatic patch fails, the fallback is:
+```
+fastboot flash recovery OrangeFox-R11.3-recovery.img
+# Then flash Clyra-Flip kernel to recovery partition:
+fastboot flash recovery Image.ruan.android17   # or Image.dizi.android17
+```
 
 ### Dual-Device Recovery Support (RUAN + DIZI)
 
-The patched recovery supports **both** RUAN (Redmi Pad Pro 5G / POCO Pad 5G) and DIZI
+The recovery patch supports **both** RUAN (Redmi Pad Pro 5G / POCO Pad 5G) and DIZI
 (Redmi Pad Pro WiFi / POCO Pad WiFi) on the shared SM7435 "parrot" platform:
 
 | Patch | Before | After |
@@ -307,15 +294,9 @@ The patched recovery supports **both** RUAN (Redmi Pad Pro 5G / POCO Pad 5G) and
 | Product device | `dizi` | `parrot` (platform name, both devices) |
 | Product name | `fox_dizi` | `fox_parrot` |
 | Fingerprint device | `dizi` | `parrot` |
-| Runtime detection | None | `init.recovery.clyra-flip.rc` checks modem partition: present → RUAN (5G), absent → DIZI (WiFi) |
+| Runtime detection | None | `init.recovery.clyra-flip.rc` handles both devices |
 | Kernel version props | None | `ro.clyra.flip.version=6.6.192-Clyra-Flip` |
-
-If direct Image write to recovery fails, the fallback is:
-```
-fastboot flash recovery OrangeFox-R11.3-recovery.img
-# Then flash Clyra-Flip kernel to recovery partition:
-fastboot flash recovery Image.ruan.android17   # or Image.dizi.android17
-```
+| Screen | 1080x1920 phone | 2560x1600 tablet landscape |
 
 ---
 

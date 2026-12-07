@@ -149,6 +149,9 @@ PATCH_VBMETA_FLAG=auto;
 # import functions/variables and setup patching - see for reference (DO NOT REMOVE)
 . tools/ak3-core.sh;
 
+# Keep the selected 6.6 kernel: later stages remove Image from AKHOME
+cp -f "$AKHOME/Image" "$AKHOME/clyra_kernel"
+
 # GKI: only the kernel in boot is replaced. The vendor modules, dtb and
 # ramdisks of the ROM stay as they are.
 split_boot;
@@ -215,126 +218,106 @@ if [ -e "$byname/vendor_boot$slot" ]; then
 fi
 ## end vendor_boot install
 
-# --- Flash OrangeFox recovery image with 6.6 Clyra-Flip kernel --------------
-# Instead of flashing the whole recovery.img (which contains 5.10 caramel
-# kernel), we flash the 6.6 Clyra-Flip Image directly to the recovery
-# partition so that booting to recovery shows Clyra-Flip 6.6.192, not 5.10.
-if [ -f "$AKHOME/recovery.img" ]; then
-  ui_print " "
-  ui_print "Preparing recovery partition with Clyra-Flip 6.6.192 kernel..."
-
-  # Detect recovery partition
-  REC_PART=""
-  for byname in /dev/block/bootdevice/by-name /dev/block/by-name; do
-    if [ -e $byname/recovery ]; then
-      REC_PART=$byname/recovery
-      break
+# --- Patch existing recovery partition: 6.6 kernel + ramdisk fixes ----------
+# Instead of flashing a prebuilt recovery.img, patch the recovery already on
+# the device in place: swap in the 6.6 Clyra-Flip kernel and apply ramdisk
+# fixes (disable 5.10 modules, add clyra-flip init). Works for RUAN and DIZI
+# and needs no large binary in the zip.
+REC_PART=""
+for name in "recovery$slot" "recovery" recovery_a recovery_b; do
+  for bn in /dev/block/bootdevice/by-name /dev/block/by-name; do
+    if [ -e "$bn/$name" ]; then
+      REC_PART="$bn/$name"
+      break 2
     fi
   done
+done
 
-  if [ -z "$REC_PART" ]; then
-    # Try alternative recovery partition names
-    for name in recovery_a recovery_b recovery_ab; do
-      for byname in /dev/block/bootdevice/by-name /dev/block/by-name; do
-        if [ -e $byname/$name ]; then
-          REC_PART=$byname/$name
-          break 2
-        fi
-      done
-    done
+if [ -z "$REC_PART" ]; then
+  ui_print " "
+  ui_print "Recovery partition not found - skipping recovery patch."
+else
+  ui_print " "
+  ui_print "Patching recovery partition: $REC_PART"
+
+  BLOCK=$REC_PART;
+  IS_SLOT_DEVICE=0;
+  RAMDISK_COMPRESSION=auto;
+  PATCH_VBMETA_FLAG=auto;
+
+  reset_ak;
+  split_boot;
+
+  # 1) Swap in the 6.6 Clyra-Flip kernel
+  if [ -f "$AKHOME/clyra_kernel" ]; then
+    cp -f "$AKHOME/clyra_kernel" "$AKHOME/Image"
+    ui_print "Kernel staged for recovery: Clyra-Flip 6.6.192"
   fi
 
-  if [ -z "$REC_PART" ]; then
-    ui_print "WARNING: recovery partition not found — skipping recovery kernel flash"
-    ui_print "         You can manually flash recovery via fastboot:"
-    ui_print "         fastboot flash recovery recovery.img"
-  else
-    # First, flash the full OrangeFox recovery image (ramdisk, dtb, etc.)
-    BLOCK=$REC_PART;
-    IS_SLOT_DEVICE=0;
-    RAMDISK_COMPRESSION=auto;
-    PATCH_VBMETA_FLAG=auto;
+  # 2) Patch the recovery ramdisk
+  if [ -f "$SPLITIMG/ramdisk.cpio" ]; then
+    RDTMP="$AKHOME/recovery_rd"
+    rm -rf "$RDTMP"; mkdir -p "$RDTMP"
+    ( cd "$RDTMP" && cpio -idm < "$SPLITIMG/ramdisk.cpio" ) 2>/dev/null || true
 
-    reset_ak;
-    split_boot;
-    flash_boot;
-    ui_print "OrangeFox R11.3 recovery structure flashed to $REC_PART"
-
-    # Then overwrite the kernel in recovery partition with 6.6 Clyra-Flip Image
-    # so recovery boots with Clyra-Flip instead of caramel 5.10
-    # Note: seek=1 skips the 4096-byte boot image header, writing the kernel
-    # at the correct offset (page_size).
-    ui_print "Flashing Clyra-Flip 6.6.192 kernel to recovery partition..."
-    if dd if="$AKHOME/Image" of="$REC_PART" bs=4096 seek=1 conv=notrunc 2>/dev/null; then
-      ui_print "OK: Clyra-Flip 6.6.192 kernel written to $REC_PART"
-
-      # Patch recovery ramdisk: empty modules.load to prevent 5.10 modules
-      # from failing to load on 6.6 kernel
-      ui_print "Patching recovery ramdisk for 6.6 kernel compatibility..."
-      TMP_REC=/tmp/clyra_recovery
-      rm -rf $TMP_REC
-      mkdir -p $TMP_REC
-      if dd if=$REC_PART of=$TMP_REC/recovery_part.img bs=4096 2>/dev/null; then
-        # Split the recovery partition image to get ramdisk
-        cd $TMP_REC
-        BLOCK=recovery_part.img
-        IS_SLOT_DEVICE=0
-        RAMDISK_COMPRESSION=auto
-        PATCH_VBMETA_FLAG=auto
-        reset_ak
-        split_boot 2>/dev/null
-
-        # Patch modules.load in the ramdisk
-        if [ -f ramdisk.cpio ]; then
-          mkdir -p ramdisk_tmp
-          cd ramdisk_tmp
-          cpio -idmv < ../ramdisk.cpio 2>/dev/null
-          if [ -f vendor/lib/modules/1.1/modules.load ]; then
-            echo "# Modules disabled for Clyra-Flip 6.6 kernel" > vendor/lib/modules/1.1/modules.load
-            echo "# All 5.10 modules are incompatible with 6.6 kernel" >> vendor/lib/modules/1.1/modules.load
-            echo "# module.ignore_loads=1 is set in cmdline to skip vendor module loading" >> vendor/lib/modules/1.1/modules.load
-            ui_print "OK: Patched modules.load in recovery ramdisk"
-          fi
-          if [ -f init.recovery.clyra-flip.rc ]; then
-            ui_print "init.recovery.clyra-flip.rc already exists in ramdisk"
-          else
-            cp $AKHOME/init.recovery.clyra-flip.rc init.recovery.clyra-flip.rc 2>/dev/null
-            if [ -f init.recovery.clyra-flip.rc ]; then
-              ui_print "OK: Added init.recovery.clyra-flip.rc to recovery ramdisk"
-            fi
-          fi
-          # Repack ramdisk
-          find . -print0 | cpio -o -H newc -F ../ramdisk_new.cpio 2>/dev/null
-          cd ..
-          
-          # Repack boot image and flash back to recovery
-          # Reconstruct boot image: header + Image + ramdisk_new.cpio + dtb
-          # Extract dtb from the just-flashed recovery
-          dd if=$REC_PART of=$TMP_REC/dtb.img bs=4096 skip=$(($(blockdev --getsize $REC_PART 2>/dev/null || echo 0) / 4096 - 1)) 2>/dev/null
-          
-          # Simple repack: use mkbootimg if available, otherwise use dd
-          if command -v mkbootimg >/dev/null 2>&1; then
-            mkbootimg --kernel $AKHOME/Image --ramdisk $TMP_REC/ramdisk_new.cpio --dtb $TMP_REC/dtb.img 2>/dev/null --output $TMP_REC/recovery_patched.img
-            dd if=$TMP_REC/recovery_patched.img of=$REC_PART bs=4096 conv=notrunc 2>/dev/null
-            ui_print "OK: Patched recovery image flashed to $REC_PART"
-          else
-            ui_print "WARNING: mkbootimg not available — ramdisk patch not applied to recovery"
-            ui_print "         Manually patch: replace vendor/lib/modules/1.1/modules.load in recovery ramdisk"
-          fi
-        else
-          ui_print "WARNING: Could not extract recovery ramdisk — patch not applied"
-        fi
-      else
-        ui_print "WARNING: Could not read recovery partition — patch not applied"
-      fi
-      cd $AKHOME
-    else
-      ui_print "WARNING: Direct Image write to recovery failed — recovery may still show 5.10 caramel"
-      ui_print "         Try: fastboot flash recovery $AKHOME/recovery.img"
+    PATCHED=0
+    if [ -f "$RDTMP/vendor/lib/modules/1.1/modules.load" ]; then
+      {
+        echo "# Modules disabled for Clyra-Flip 6.6 kernel"
+        echo "# All 5.10 modules are incompatible with 6.6 kernel"
+        echo "# module.ignore_loads=1 is set in cmdline to skip vendor module loading"
+      } > "$RDTMP/vendor/lib/modules/1.1/modules.load"
+      PATCHED=1
+      ui_print "Recovery 5.10 modules disabled (modules.load emptied)"
     fi
+    if [ -f "$AKHOME/init.recovery.clyra-flip.rc" ]; then
+      cp -f "$AKHOME/init.recovery.clyra-flip.rc" "$RDTMP/init.recovery.clyra-flip.rc"
+      PATCHED=1
+      ui_print "init.recovery.clyra-flip.rc added to recovery ramdisk"
+    fi
+
+    # Device naming: dizi -> parrot platform (supports RUAN and DIZI)
+    for pf in "$RDTMP/default.prop" "$RDTMP/prop.default"; do
+      if [ -f "$pf" ]; then
+        sed -i 's/^\(ro\.product\.[a-z_]*\.device=\)dizi$/\1parrot/' "$pf" 2>/dev/null || true
+        sed -i 's/fox_dizi/fox_parrot/g; s|fox_parrot/dizi:|fox_parrot/parrot:|g' "$pf" 2>/dev/null || true
+        PATCHED=1
+      fi
+    done
+    ui_print "Recovery device naming set to parrot (RUAN + DIZI)"
+
+    # Screen: 1080x1920 (Garnet phone) -> 2560x1600 (tablet landscape)
+    if [ -f "$RDTMP/twres/ui.xml" ]; then
+      sed -i 's|<resolution width="1080" height="1920" />|<resolution width="2560" height="1600" />|' "$RDTMP/twres/ui.xml" 2>/dev/null || true
+      PATCHED=1
+      ui_print "Recovery screen set to 2560x1600 (tablet)"
+    fi
+
+    # SD card entry in recovery UI
+    if [ -f "$RDTMP/system/etc/twrp.flags" ] && ! grep -q "external_sd" "$RDTMP/system/etc/twrp.flags" 2>/dev/null; then
+      sed -i '/# Removable storage/a /external_sd\tvfat\t/dev/block/mmcblk1p1\t\tflags=fsflags=utf8;display="SD Card";storage;wipeingui;removable' "$RDTMP/system/etc/twrp.flags" 2>/dev/null || true
+      PATCHED=1
+      ui_print "SD card entry added to recovery"
+    fi
+
+    if [ "$PATCHED" = "1" ]; then
+      ( cd "$RDTMP" && find . | cpio -o -H newc > "$AKHOME/ramdisk-new.cpio" ) 2>/dev/null || true
+      if [ -s "$AKHOME/ramdisk-new.cpio" ]; then
+        ui_print "Recovery ramdisk repacked."
+      else
+        ui_print "WARNING: ramdisk repack failed - flashing unchanged ramdisk."
+        rm -f "$AKHOME/ramdisk-new.cpio"
+      fi
+    fi
+    rm -rf "$RDTMP"
+  else
+    ui_print "WARNING: could not extract recovery ramdisk - kernel-only patch."
   fi
+
+  flash_boot;
+  ui_print "Recovery partition updated: Clyra-Flip 6.6.192 + patched ramdisk."
 fi
-## end recovery image flash
+## end recovery patch
 
 ui_print " "
 ui_print "========================================================"

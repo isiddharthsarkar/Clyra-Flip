@@ -2,7 +2,7 @@
 # Clyra-Flip AnyKernel3 flashable zip packager for TWRP / OrangeFox
 # Packages ruan and/or dizi kernels for Android 17 (6.6.192) into a zip.
 # Auto-detects device at flash time.
-# Automatically includes OrangeFox recovery image from flashable/ if present.
+# Recovery partition is patched in place at flash time by anykernel.sh.
 #
 # Usage: ./package.sh [build-root]
 #
@@ -13,8 +13,8 @@
 #   clyra-flip-kernel-<tag>-<release>-<timestamp>.zip
 #
 # The zip contains Image.<device>.android17 for packaged builds plus DTBs.
-# anykernel.sh auto-detects device at flash time and flashes recovery.img
-# with 6.6 Clyra-Flip kernel to the recovery partition.
+# anykernel.sh auto-detects device at flash time and patches the existing
+# recovery partition in place (6.6 Clyra-Flip kernel + ramdisk fixes).
 
 set -euo pipefail
 
@@ -42,13 +42,8 @@ echo "Build root:     $BUILD_ROOT"
 echo "Kernel rel:     $REL"
 echo "Android:        android17 (6.6.192 only)"
 
-# Automatically include recovery.img from flashable/ if present
-RECOVERY_INCLUDED=0
-if [ -f "$FLASHABLE/recovery.img" ]; then
-  echo "Recovery image: $FLASHABLE/recovery.img (auto-included)"
-else
-  echo "Recovery image: not found (place recovery.img in flashable/ to include)"
-fi
+# Recovery is patched in place at flash time (no recovery.img needed)
+echo "Recovery:       patched in place at flash time (kernel + ramdisk fixes)"
 echo ""
 
 # Clean and prepare staging directory
@@ -61,13 +56,7 @@ cp -a "$FLASHABLE/." "$ZIP_DIR/"
 # Remove README from the zip (don't ship it)
 rm -f "$ZIP_DIR/README.md"
 
-# Copy OrangeFox recovery image if present in flashable/
 RECOVERY_INCLUDED=0
-if [ -f "$FLASHABLE/recovery.img" ]; then
-  cp "$FLASHABLE/recovery.img" "$ZIP_DIR/recovery.img"
-  RECOVERY_INCLUDED=1
-  echo "Recovery image copied: recovery.img ($(stat -c%s "$FLASHABLE/recovery.img") bytes)"
-fi
 
 # Collect all kernel Images and DTBs
 TOTAL_IMAGES=0
@@ -168,11 +157,7 @@ fi
 echo ""
 echo "Images packaged: $TOTAL_IMAGES"
 echo "DTBs packaged:   $DTB_COUNT"
-if [ "$RECOVERY_INCLUDED" -eq 1 ]; then
-  echo "Recovery image:  included (recovery.img)"
-else
-  echo "Recovery image:  not included"
-fi
+echo "Recovery:        patched in place by anykernel.sh"
 
 # Clean up empty module or placeholder directories
 rm -f "$ZIP_DIR/ramdisk/placeholder" "$ZIP_DIR/patch/placeholder" "$ZIP_DIR/modules/system/lib/modules/placeholder"
@@ -220,20 +205,15 @@ echo "  Image.<device>.android17    - kernel for Android 17 (6.6.192)"
 echo "  dtb/*.dtb                   - device tree blobs (if present)"
 echo "  modules/vendor/lib/modules/ - loadable kernel modules (if present)"
 echo "  anykernel.sh                - auto-detecting installer"
-if [ "$RECOVERY_INCLUDED" -eq 1 ]; then
-  echo "  recovery.img                - OrangeFox R11.3 recovery image"
-fi
+
 echo ""
 echo "To flash via TWRP / OrangeFox:"
 echo "  1. Copy $ZIP_PATH to your device"
 echo "  2. Boot to TWRP / OrangeFox recovery"
 echo "  3. Install -> select the zip -> swipe to flash"
 echo "  4. Reboot to system"
-if [ "$RECOVERY_INCLUDED" -eq 1 ]; then
-  echo ""
-  echo "NOTE: This zip also flashes OrangeFox R11.3 recovery image"
-  echo "      alongside the kernel (both boot and vendor_boot partitions)."
-  echo "      The recovery ramdisk is patched for 6.6 kernel compatibility:"
-  echo "        - 5.10 modules disabled (module.ignore_loads=1)"
-  echo "        - Kernel replaced with Clyra-Flip 6.6.192"
-fi
+echo ""
+echo "NOTE: At flash time anykernel.sh also patches the existing recovery"
+echo "      partition: 6.6 Clyra-Flip kernel + ramdisk fixes"
+echo "      (5.10 modules disabled, clyra-flip init added)."
+echo "      Supports both RUAN and DIZI."
