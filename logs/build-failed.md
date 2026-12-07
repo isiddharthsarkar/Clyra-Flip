@@ -94,3 +94,44 @@ make[6]: *** No rule to make target 'drivers/misc/ksu/susfs/susfs.o', needed by 
 - Makefile: `obj-$(CONFIG_KERNEL_SU) += ksu.o susfs.o`
 - ksu.c: `class_create("ksu")`, added missing `ksu_susfs_register()` call,
   fixed the `destroy_class` error path.
+
+---
+
+## Run 47827770654 - 2026-12-07 13:36 UTC (failure)
+
+- Commit: `c8a838e7aa0e78e2f3766872ea67ec4a24e53ba7`
+- Trigger: workflow_dispatch
+- Run: https://github.com/isiddharthsarkar/Clyra-Flip/actions/runs/47827770654
+
+### Failed jobs / errors
+
+```
+../drivers/input/touchscreen/xiaomi/xiaomi_pen.c:43:24: error: no member named 'touch_data' in 'struct xiaomi_touch'
+../drivers/input/touchscreen/xiaomi/xiaomi_pen.c:43:46: error: no member named 'touch_data' in 'struct xiaomi_touch'
+../drivers/input/touchscreen/xiaomi/xiaomi_pen.c:45:16: error: no member named 'touch_data' in 'struct xiaomi_touch'
+../techpack/display/msm/sde/sde_rm.c:1347:51: error: variable 'pp_cfg' is uninitialized when used here [-Werror,-Wuninitialized]
+clang-real: error: invalid value '' in 'mstack-protector-guard-offset='
+make: *** [Makefile:252: __sub-make] Error 2
+make[1]: *** [/home/runner/work/Clyra-Flip/Clyra-Flip/Makefile:252: __sub-make] Error 2
+make[2]: *** [/home/runner/work/Clyra-Flip/Clyra-Flip/Makefile:1965: modpost] Error 2
+make[2]: *** [/home/runner/work/Clyra-Flip/Clyra-Flip/Makefile:2013: .] Error 2
+make[2]: *** [/home/runner/work/Clyra-Flip/Clyra-Flip/Makefile:2013: lib] Error 2
+make[2]: *** [/home/runner/work/Clyra-Flip/Clyra-Flip/Makefile:2013: net] Error 2
+make[3]: *** No rule to make target 'scripts/mod/modpost', needed by 'drivers/media/Module.symvers'.  Stop.
+make[3]: *** [../scripts/Makefile.build:480: drivers] Error 2
+make[3]: *** [../scripts/Makefile.build:480: lib/crypto] Error 2
+make[3]: *** [../scripts/Makefile.build:480: lib/kunit] Error 2
+make[3]: *** [../scripts/Makefile.build:480: net/core] Error 2
+make[3]: *** [../scripts/Makefile.build:480: techpack] Error 2
+make[4]: *** [../scripts/Makefile.build:243: lib/crypto/arc4.o] Error 1
+make[4]: *** [../scripts/Makefile.build:243: lib/kunit/resource.o] Error 1
+make[4]: *** [../scripts/Makefile.build:243: lib/kunit/test.o] Error 1
+make[4]: *** [../scripts/Makefile.build:243: net/core/dev_addr_lists_test.o] Error 1
+make[4]: *** [../scripts/Makefile.build:480: drivers/input] Error 2
+make[4]: *** [../scripts/Makefile.build:480: techpack/display] Error 2
+make[5]: *** [../scripts/Makefile.build:480: drivers/input/touchscreen] Error 2
+make[5]: *** [../scripts/Makefile.build:480: techpack/display/msm] Error 2
+make[6]: *** [../scripts/Makefile.build:243: techpack/display/msm/sde/sde_rm.o] Error 1
+make[6]: *** [../scripts/Makefile.build:480: drivers/input/touchscreen/xiaomi] Error 2
+make[7]: *** [../scripts/Makefile.build:243: drivers/input/touchscreen/xiaomi/xiaomi_pen.o] Error 1
+```
