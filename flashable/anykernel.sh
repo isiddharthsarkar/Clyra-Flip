@@ -358,8 +358,8 @@ if [ "${CLYRA_NO_AUTO_REBOOT:-0}" != "1" ]; then
 
   # Run the integrated Speed-Up cleanup (based on Speed-Up-Module by
   # Siddharth_Sarkar): clears dalvik/code/package/resource caches, Xiaomi
-  # debug dirs and empty media dirs. Backup trimming is opt-in via
-  # CLYRA_TRIM_BACKUPS=1.
+  # debug dirs, empty media dirs and trims old backups (keeps 3 newest,
+  # disable with CLYRA_TRIM_BACKUPS=0).
   if [ -f "$AKHOME/cleanup.sh" ]; then
     chmod 0755 "$AKHOME/cleanup.sh" 2>/dev/null || true
     sh "$AKHOME/cleanup.sh" || ui_print "WARNING: cleanup.sh reported an issue - continuing."

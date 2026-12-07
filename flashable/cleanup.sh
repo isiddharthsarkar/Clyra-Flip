@@ -3,10 +3,11 @@
 # Based on Speed-Up-Module by Siddharth_Sarkar.
 #
 # Clears caches, Xiaomi debug dirs and empty media dirs.
-# Destructive backup trimming runs only with CLYRA_TRIM_BACKUPS=1.
+# Backup trimming keeps only the 3 newest call/SMS/MIUI backups
+# (disable with CLYRA_TRIM_BACKUPS=0).
 #
 # Optional environment:
-#   CLYRA_TRIM_BACKUPS=1   delete all but the 3 newest call/SMS/MIUI backups
+#   CLYRA_TRIM_BACKUPS=0  keep all backups (default keeps 3 newest)
 #   CLYRA_LOG             log path (default: /data/media/0/Download/Speed-Up-by-Siddharth_Sarkar.log)
 
 LOG="${CLYRA_LOG:-/data/media/0/Download/Speed-Up-by-Siddharth_Sarkar.log}"
@@ -39,14 +40,16 @@ find /data/media/0 /data/media/10 \( -name "com.xiaomi.bluetooth" -o -name "debu
     -o -name ".xlDownload" -o -name ".thumbnails" \) -type d -exec rm -rf {} + 2>/dev/null || true
 find /data/media/0 /data/media/10 -type d -empty -delete 2>/dev/null || true
 
-# --- Optional: trim old backups (destructive - opt-in only) -------------------
-if [ "${CLYRA_TRIM_BACKUPS:-0}" = "1" ]; then
+# --- Trim old backups (as in the original Speed-Up module) -------------------
+# Keeps only the 3 most recent call/SMS/MIUI backup sets.
+# Set CLYRA_TRIM_BACKUPS=0 to keep all backups.
+if [ "${CLYRA_TRIM_BACKUPS:-1}" = "1" ]; then
     ls -dt /data/media/0/SwiftBackup/accounts/*/backups/calls/local/* 2>/dev/null | tail -n +4 | xargs -r rm -rf
     ls -dt /data/media/0/SwiftBackup/accounts/*/backups/sms/local/* 2>/dev/null | tail -n +4 | xargs -r rm -rf
     ls -dt /data/media/0/MIUI/backup/AllBackup/*/ 2>/dev/null | tail -n +4 | xargs -r rm -rf
     log "Trimmed old backups (kept 3 most recent)"
 else
-    log "Backup trimming skipped (set CLYRA_TRIM_BACKUPS=1 to enable)"
+    log "Backup trimming skipped (CLYRA_TRIM_BACKUPS=0)"
 fi
 
 log "Cleanup complete"
