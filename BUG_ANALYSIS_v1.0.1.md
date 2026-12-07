@@ -115,6 +115,34 @@ None of these prevent boot — the kernel reaches recovery, mounts filesystems, 
 
 ---
 
+## OrangeFox R11.3 Recovery Analysis (from `recovery (1).img`)
+
+The attached OrangeFox recovery image was analyzed:
+
+| Property | Value |
+| :--- | :--- |
+| Format | Android boot image v4, lz4 compressed |
+| Platform | parrot (SM7435 "waipio") |
+| Device references | `dizi`, `parrot` |
+| Kernel modules | 5.10 (`vendor/lib/modules/1.1/`) — **version mismatch with 6.6 kernel** |
+| Touch drivers in ramdisk | `focaltech_fts.ko`, `goodix_core.ko`, `xiaomi_touch.ko` |
+| Display in ramdisk | `nt36xxx-spi.ko`, `msm_drm.ko` |
+| WiFi in ramdisk | `qca_cld3_qca6750.ko`, `icnss2.ko` |
+
+### Known issues with OrangeFox on RUAN/DIZI
+
+1. **Touchscreen in recovery** — Recovery ramdisk has 5.10 touch modules (`focaltech_fts.ko`, `goodix_core.ko`) that won't load on 6.6 kernel. Kernel has built-in `CONFIG_TOUCHSCREEN_NT36xxx_HOSTDL_SPI=y` and `CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE=y` which cover the main panel.
+
+2. **Display in recovery** — Previously missing `CONFIG_DRM_MSM`, `CONFIG_DRM_MSM_DPU`, `CONFIG_DRM_PANEL`, `CONFIG_DRM_MIPI_DSI`. Now added to both `ruan_GKI.config` and `dizi_GKI.config` (built-in, not modules).
+
+3. **Data decryption in recovery** — Previously missing `CONFIG_DM_CRYPT`, `CONFIG_FS_ENCRYPTION`, `CONFIG_CRYPTO_AES`, `CONFIG_CRYPTO_SHA256`, `CONFIG_CRYPTO_HMAC`. Now added to both device configs.
+
+4. **Module version mismatch** — Recovery has 5.10 modules, kernel is 6.6. `CONFIG_MODVERSIONS=y` helps but 5.10 modules won't match. Recovery uses `module.ignore_loads=1` and `do.modules=0` to skip incompatible modules.
+
+5. **Grey screen at Mi logo** — Cosmetic only, already addressed in v1.0.1 via early framebuffer init.
+
+---
+
 ## Changes made
 
 ### Source fixes (build blockers)

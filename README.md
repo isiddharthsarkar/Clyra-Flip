@@ -209,6 +209,35 @@ Config and build changes were cross-checked against noble6's `ruan_defconfig` an
 
 ---
 
+## OrangeFox Recovery Compatibility
+
+Clyra-Flip kernel is tested with **OrangeFox R11.3** (ported from Garnet, supports both RUAN and DIZI). The recovery image uses 5.10 kernel modules which are incompatible with the 6.6 kernel — this is expected and handled via `module.ignore_loads=1` on the cmdline.
+
+### Kernel config changes for OrangeFox
+
+| Config | Value | Purpose |
+| :--- | :--- | :--- |
+| `CONFIG_DM_CRYPT` | `y` | Device-mapper encryption for /data decryption |
+| `CONFIG_FS_ENCRYPTION` | `y` | Filesystem-level encryption |
+| `CONFIG_CRYPTO_AES` | `y` | AES cipher for crypto |
+| `CONFIG_CRYPTO_SHA256` | `y` | SHA256 hash |
+| `CONFIG_CRYPTO_HMAC` | `y` | HMAC authentication |
+| `CONFIG_DRM_MSM` | `y` | MSM DRM display driver |
+| `CONFIG_DRM_MSM_DPU` | `y` | MSM display processing unit |
+| `CONFIG_DRM_PANEL` | `y` | DRM panel framework |
+| `CONFIG_DRM_MIPI_DSI` | `y` | MIPI DSI interface |
+
+All options are built-in (`=y`) so recovery can use them without module loading.
+
+### Known recovery limitations
+
+- **Touchscreen**: Built-in `nt36xxx` driver covers the main panel. Recovery ramdisk's 5.10 touch modules (`focaltech_fts.ko`, `goodix_core.ko`) won't load on 6.6 kernel — this is expected.
+- **Data decryption**: Now supported with `CONFIG_DM_CRYPT=y` and `CONFIG_FS_ENCRYPTION=y`.
+- **Display**: Now supported with `CONFIG_DRM_MSM=y`, `CONFIG_DRM_MSM_DPU=y`, `CONFIG_DRM_PANEL=y`, `CONFIG_DRM_MIPI_DSI=y`.
+- **Grey screen at Mi logo**: Cosmetic only (~10 seconds), addressed via early framebuffer init.
+
+---
+
 ## License
 
 This project is licensed under the **GNU General Public License v2.0** (`GPL-2.0`). See [COPYING](COPYING) for details.
