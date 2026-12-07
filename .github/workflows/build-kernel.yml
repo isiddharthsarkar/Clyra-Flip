@@ -1,16 +1,13 @@
-name: Build Clyra-Flip Kernel 6.6.192 (Granular Split Pipeline)
+name: Build Clyra-Flip Kernel 6.6.192 (Per-Device Pipeline)
 
 # Builds Android 17 (6.6.192) kernel zips for TWRP / OrangeFox
 # Manual workflow_dispatch only — no automatic CI runs on push.
-# Corporate division: RUAN Division, DIZI Division, Head Executive.
 #
-# Granular parallel structure:
-#   setup-environment  →  defconfig-per-device  →  vmlinux-per-device  →  Image-per-device
-#                                              →  modules-cat-per-device (net/gpu/core, parallel)
-#                                              →  dtbs-per-device
-#                                              →  verify-per-device
-#                                              →  package-per-device
-#                                              →  head-executive
+# Credit-efficient structure: each device compiles ONCE.
+#   setup-environment (clang, cached)
+#     → ruan-build / dizi-build   (defconfig + Image + modules + dtbs in one job)
+#     → package-ruan / package-dizi
+#     → release-ruan / release-dizi   (independent: one failure does not block the other)
 
 on:
   workflow_dispatch:
@@ -43,7 +40,7 @@ concurrency:
 jobs:
 
   # ============================================================================
-  # SECTION 1: SETUP JOB — runs once per workflow
+  # SECTION 1: SETUP
   # ============================================================================
 
   setup-environment:
@@ -53,13 +50,11 @@ jobs:
       (github.event.inputs.device == 'all' || github.event.inputs.device == 'ruan' || github.event.inputs.device == 'dizi')
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    outputs:
-      clang-dir: ${{ steps.clang-dir.outputs.clang-dir }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Restore AOSP Clang toolchain
+      - name: Restore Clang toolchain
         uses: actions/cache/restore@v6
         id: clang-cache
         with:
@@ -82,7 +77,6 @@ jobs:
           set -euo pipefail
           CLANG_DIR="$HOME/clyra-tools/aosp-clang"
 
-          # Already cached?
           if [ -x "$CLANG_DIR/bin/clang" ] && [ -x "$CLANG_DIR/bin/ld.lld" ]; then
             echo "Clang toolchain already cached: $CLANG_DIR"
           else
@@ -138,39 +132,29 @@ jobs:
   # SECTION 2: RUAN DIVISION
   # ============================================================================
 
-  ruan-defconfig:
-    name: "RUAN: defconfig (android17)"
+  ruan-build:
+    name: "RUAN: Build kernel + modules + DTBs"
     needs: [setup-environment]
     if: >-
       github.event_name == 'workflow_dispatch' &&
       (github.event.inputs.device == 'all' || github.event.inputs.device == 'ruan')
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 90
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Restore AOSP Clang toolchain
+      - name: Restore Clang toolchain
         uses: actions/cache/restore@v6
-        id: clang-cache
         with:
           path: /home/runner/clyra-tools/aosp-clang
           key: clyra-clang-v4
 
-      - name: Ensure AOSP Clang toolchain
-        run: |
-          set -euo pipefail
-          AOSP_CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          if [ ! -x "$AOSP_CLANG_DIR/bin/clang" ] || [ ! -x "$AOSP_CLANG_DIR/bin/ld.lld" ]; then
-            echo "ERROR: AOSP Clang toolchain not found in cache"
-            exit 1
-          fi
-          echo "clang-dir=$AOSP_CLANG_DIR" >> "$GITHUB_OUTPUT"
-
-      - name: Run defconfig and olddefconfig for ruan android17
+      - name: Build ruan android17
         run: |
           set -eo pipefail
           export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          [ -x "$CLANG_DIR/bin/clang" ] || { echo "ERROR: clang not found in cache"; exit 1; }
           export PATH="$CLANG_DIR/bin:$PATH"
           export CROSS_COMPILE=aarch64-linux-gnu-
           export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
@@ -178,331 +162,79 @@ jobs:
           make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
             gki_defconfig vendor/parrot_GKI.config vendor/ruan_GKI.config vendor/ruan_android17.config vendor/debugfs.config \
-            2>&1 | tee /tmp/ruan-defconfig.log
+            2>&1 | tee build-ruan.log
 
           make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            olddefconfig 2>&1 | tee -a /tmp/ruan-defconfig.log
-
-      - name: Upload ruan defconfig debug log
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: ruan-defconfig-log-${{ github.run_id }}
-          path: /tmp/ruan-defconfig.log
-          retention-days: 14
-
-      - name: Upload ruan defconfig artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: ruan-config-${{ github.run_id }}
-          path: out-ruan66.android17/.config
-          include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 14
-
-  # --- RUAN: vmlinux (core kernel build — catches errors early) ---
-
-  ruan-vmlinux:
-    name: "RUAN: vmlinux core kernel"
-    needs: [ruan-defconfig]
-    if: >-
-      github.event_name == 'workflow_dispatch' &&
-      (github.event.inputs.device == 'all' || github.event.inputs.device == 'ruan')
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Restore AOSP Clang toolchain
-        uses: actions/cache/restore@v6
-        with:
-          path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v4
-
-      - name: Download ruan defconfig
-        uses: actions/download-artifact@v8
-        with:
-          name: ruan-config-${{ github.run_id }}
-          path: out-ruan66.android17
-
-      - name: Build vmlinux for ruan android17
-        run: |
-          set -eo pipefail
-          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          export PATH="$CLANG_DIR/bin:$PATH"
-          export CROSS_COMPILE=aarch64-linux-gnu-
-          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-
-          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            olddefconfig
+            olddefconfig 2>&1 | tee -a build-ruan.log
 
           make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
             KBUILD_LDFLAGS="--error-limit=0" \
-            -j"$(nproc)" vmlinux 2>&1 | tee build-ruan-vmlinux.log || {
-            echo "=== VMLINUX BUILD ERROR TAIL ==="
-            tail -100 build-ruan-vmlinux.log
+            -j"$(nproc)" Image modules dtbs 2>&1 | tee -a build-ruan.log || {
+            echo "=== BUILD ERROR TAIL ==="
+            tail -150 build-ruan.log
             exit 1
           }
 
-      - name: Upload ruan vmlinux build log
+      - name: Upload ruan build log
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: ruan-vmlinux-log-${{ github.run_id }}
-          path: build-ruan-vmlinux.log
+          name: ruan-build-log-${{ github.run_id }}
+          path: build-ruan.log
           retention-days: 14
 
-  # --- RUAN: Image (fast objcopy from vmlinux) ---
-
-  ruan-image:
-    name: "RUAN: Image (android17)"
-    needs: [ruan-vmlinux]
-    if: >-
-      github.event_name == 'workflow_dispatch' &&
-      (github.event.inputs.device == 'all' || github.event.inputs.device == 'ruan')
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Restore AOSP Clang toolchain
-        uses: actions/cache/restore@v6
-        with:
-          path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v4
-
-      - name: Download ruan defconfig
-        uses: actions/download-artifact@v8
-        with:
-          name: ruan-config-${{ github.run_id }}
-          path: out-ruan66.android17
-
-      - name: Build Image for ruan android17
-        run: |
-          set -eo pipefail
-          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          export PATH="$CLANG_DIR/bin:$PATH"
-          export CROSS_COMPILE=aarch64-linux-gnu-
-          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-
-          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            olddefconfig
-
-          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            -j"$(nproc)" Image 2>&1 | tee build-ruan-image.log || {
-            echo "=== IMAGE BUILD ERROR TAIL ==="
-            tail -80 build-ruan-image.log
-            exit 1
-          }
-
-      - name: Upload ruan Image build log
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: ruan-image-build-log-${{ github.run_id }}
-          path: build-ruan-image.log
-          retention-days: 14
-
-      - name: Package ruan Image output
+      - name: Package ruan build output
         run: |
           set -euo pipefail
-          mkdir -p ruan-image-out/arch/arm64/boot ruan-image-out/include/config
-          cp out-ruan66.android17/arch/arm64/boot/Image ruan-image-out/arch/arm64/boot/
-          cp out-ruan66.android17/include/config/kernel.release ruan-image-out/include/config/
+          mkdir -p build-out/arch/arm64/boot/dts/ruan build-out/arch/arm64/boot/dts/vendor/qcom build-out/include/config
+          cp out-ruan66.android17/arch/arm64/boot/Image build-out/arch/arm64/boot/
+          cp out-ruan66.android17/include/config/kernel.release build-out/include/config/
+          [ -d out-ruan66.android17/arch/arm64/boot/dts/ruan ] && \
+            find out-ruan66.android17/arch/arm64/boot/dts/ruan -name "*.dtb" -exec cp -f {} build-out/arch/arm64/boot/dts/ruan/ \;
+          [ -d out-ruan66.android17/arch/arm64/boot/dts/vendor/qcom ] && \
+            find out-ruan66.android17/arch/arm64/boot/dts/vendor/qcom -name "*.dtb" -exec cp -f {} build-out/arch/arm64/boot/dts/vendor/qcom/ \;
+          find out-ruan66.android17 -name "*.ko" -exec cp --parents {} build-out/ \;
+          echo "Image: $(ls -lh build-out/arch/arm64/boot/Image | awk '{print $5}')"
+          echo "DTBs:  $(find build-out -name '*.dtb' | wc -l)"
+          echo "Modules: $(find build-out -name '*.ko' | wc -l)"
 
-      - name: Upload ruan Image artifact
+      - name: Upload ruan build artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: ruan-image-${{ github.run_id }}
-          path: ruan-image-out/
+          name: ruan-build-out-${{ github.run_id }}
+          path: build-out/
           if-no-files-found: error
-          retention-days: 14
-
-  # --- RUAN: Modules — split into categories for parallel building ---
-
-  ruan-modules:
-    name: "RUAN: Modules (android17)"
-    needs: [ruan-defconfig]
-    if: >-
-      github.event_name == 'workflow_dispatch' &&
-      (github.event.inputs.device == 'all' || github.event.inputs.device == 'ruan')
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Restore AOSP Clang toolchain
-        uses: actions/cache/restore@v6
-        with:
-          path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v4
-
-      - name: Download ruan defconfig
-        uses: actions/download-artifact@v8
-        with:
-          name: ruan-config-${{ github.run_id }}
-          path: out-ruan66.android17
-
-      - name: Build modules for ruan android17
-        run: |
-          set -eo pipefail
-          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          export PATH="$CLANG_DIR/bin:$PATH"
-          export CROSS_COMPILE=aarch64-linux-gnu-
-          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-
-          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            olddefconfig
-
-          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            -j"$(nproc)" modules 2>&1 | tee build-ruan-modules.log || {
-            echo "=== MODULES BUILD ERROR TAIL ==="
-            tail -100 build-ruan-modules.log
-            exit 1
-          }
-
-      - name: Upload ruan modules build log
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: ruan-modules-log-${{ github.run_id }}
-          path: build-ruan-modules.log
-          retention-days: 14
-
-      - name: Package ruan modules output
-        run: |
-          set -euo pipefail
-          mkdir -p ruan-modules-out/include/config
-          find out-ruan66.android17 -name "*.ko" -exec cp --parents {} ruan-modules-out/ \;
-          cp out-ruan66.android17/include/config/kernel.release ruan-modules-out/include/config/
-          echo "Modules packaged: $(find ruan-modules-out -name '*.ko' | wc -l)"
-
-      - name: Upload ruan modules artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: ruan-modules-${{ github.run_id }}
-          path: ruan-modules-out/
-          if-no-files-found: error
-          retention-days: 14
-
-  ruan-dtbs:
-    name: "RUAN: DTBs (android17)"
-    needs: [ruan-defconfig]
-    if: >-
-      github.event_name == 'workflow_dispatch' &&
-      (github.event.inputs.device == 'all' || github.event.inputs.device == 'ruan')
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Restore AOSP Clang toolchain
-        uses: actions/cache/restore@v6
-        with:
-          path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v4
-
-      - name: Download ruan defconfig
-        uses: actions/download-artifact@v8
-        with:
-          name: ruan-config-${{ github.run_id }}
-          path: out-ruan66.android17
-
-      - name: Build DTBs for ruan android17
-        run: |
-          set -eo pipefail
-          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          export PATH="$CLANG_DIR/bin:$PATH"
-          export CROSS_COMPILE=aarch64-linux-gnu-
-          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-
-          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            olddefconfig
-
-          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            -j"$(nproc)" dtbs 2>&1 | tee build-ruan-dtbs.log || {
-            echo "=== DTB BUILD ERROR TAIL ==="
-            tail -80 build-ruan-dtbs.log
-            exit 1
-          }
-
-      - name: Upload ruan DTBs build log
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: ruan-dtbs-log-${{ github.run_id }}
-          path: build-ruan-dtbs.log
-          retention-days: 14
-
-      - name: Package DTBs output
-        run: |
-          set -euo pipefail
-          mkdir -p ruan-dtbs-out/arch/arm64/boot/dts/ruan ruan-dtbs-out/arch/arm64/boot/dts/vendor/qcom
-          if [ -d out-ruan66.android17/arch/arm64/boot/dts/ruan ]; then
-            find out-ruan66.android17/arch/arm64/boot/dts/ruan/ -name "*.dtb" -exec cp -f {} ruan-dtbs-out/arch/arm64/boot/dts/ruan/ \;
-          fi
-          if [ -d out-ruan66.android17/arch/arm64/boot/dts/vendor/qcom ]; then
-            find out-ruan66.android17/arch/arm64/boot/dts/vendor/qcom/ -name "*.dtb" -exec cp -f {} ruan-dtbs-out/arch/arm64/boot/dts/vendor/qcom/ \;
-          fi
-          echo "DTBs packaged: $(find ruan-dtbs-out -name '*.dtb' | wc -l)"
-
-      - name: Upload ruan DTBs artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: ruan-dtbs-${{ github.run_id }}
-          path: ruan-dtbs-out/
-          retention-days: 14
+          retention-days: 7
 
   # ============================================================================
   # SECTION 3: DIZI DIVISION
   # ============================================================================
 
-  dizi-defconfig:
-    name: "DIZI: defconfig (android17)"
+  dizi-build:
+    name: "DIZI: Build kernel + modules + DTBs"
     needs: [setup-environment]
     if: >-
       github.event_name == 'workflow_dispatch' &&
       (github.event.inputs.device == 'all' || github.event.inputs.device == 'dizi')
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 90
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Restore AOSP Clang toolchain
+      - name: Restore Clang toolchain
         uses: actions/cache/restore@v6
-        id: clang-cache
         with:
           path: /home/runner/clyra-tools/aosp-clang
           key: clyra-clang-v4
 
-      - name: Ensure AOSP Clang toolchain
-        run: |
-          set -euo pipefail
-          AOSP_CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          if [ ! -x "$AOSP_CLANG_DIR/bin/clang" ] || [ ! -x "$AOSP_CLANG_DIR/bin/ld.lld" ]; then
-            echo "ERROR: AOSP Clang toolchain not found in cache"
-            exit 1
-          fi
-          echo "clang-dir=$AOSP_CLANG_DIR" >> "$GITHUB_OUTPUT"
-
-      - name: Run defconfig and olddefconfig for dizi android17
+      - name: Build dizi android17
         run: |
           set -eo pipefail
           export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
+          [ -x "$CLANG_DIR/bin/clang" ] || { echo "ERROR: clang not found in cache"; exit 1; }
           export PATH="$CLANG_DIR/bin:$PATH"
           export CROSS_COMPILE=aarch64-linux-gnu-
           export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
@@ -510,383 +242,59 @@ jobs:
           make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
             gki_defconfig vendor/parrot_GKI.config vendor/dizi_GKI.config vendor/dizi_android17.config vendor/debugfs.config \
-            2>&1 | tee /tmp/dizi-defconfig.log
+            2>&1 | tee build-dizi.log
 
           make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            olddefconfig 2>&1 | tee -a /tmp/dizi-defconfig.log
-
-      - name: Upload dizi defconfig debug log
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: dizi-defconfig-log-${{ github.run_id }}
-          path: /tmp/dizi-defconfig.log
-          retention-days: 14
-
-      - name: Upload dizi defconfig artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: dizi-config-${{ github.run_id }}
-          path: out-dizi66.android17/.config
-          include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 14
-
-  # --- DIZI: vmlinux ---
-
-  dizi-vmlinux:
-    name: "DIZI: vmlinux core kernel"
-    needs: [dizi-defconfig]
-    if: >-
-      github.event_name == 'workflow_dispatch' &&
-      (github.event.inputs.device == 'all' || github.event.inputs.device == 'dizi')
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Restore AOSP Clang toolchain
-        uses: actions/cache/restore@v6
-        with:
-          path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v4
-
-      - name: Download dizi defconfig
-        uses: actions/download-artifact@v8
-        with:
-          name: dizi-config-${{ github.run_id }}
-          path: out-dizi66.android17
-
-      - name: Build vmlinux for dizi android17
-        run: |
-          set -eo pipefail
-          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          export PATH="$CLANG_DIR/bin:$PATH"
-          export CROSS_COMPILE=aarch64-linux-gnu-
-          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-
-          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            olddefconfig
+            olddefconfig 2>&1 | tee -a build-dizi.log
 
           make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
             KBUILD_LDFLAGS="--error-limit=0" \
-            -j"$(nproc)" vmlinux 2>&1 | tee build-dizi-vmlinux.log || {
-            echo "=== VMLINUX BUILD ERROR TAIL ==="
-            tail -100 build-dizi-vmlinux.log
+            -j"$(nproc)" Image modules dtbs 2>&1 | tee -a build-dizi.log || {
+            echo "=== BUILD ERROR TAIL ==="
+            tail -150 build-dizi.log
             exit 1
           }
 
-      - name: Upload dizi vmlinux build log
+      - name: Upload dizi build log
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: dizi-vmlinux-log-${{ github.run_id }}
-          path: build-dizi-vmlinux.log
+          name: dizi-build-log-${{ github.run_id }}
+          path: build-dizi.log
           retention-days: 14
 
-  # --- DIZI: Image ---
-
-  dizi-image:
-    name: "DIZI: Image (android17)"
-    needs: [dizi-vmlinux]
-    if: >-
-      github.event_name == 'workflow_dispatch' &&
-      (github.event.inputs.device == 'all' || github.event.inputs.device == 'dizi')
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Restore AOSP Clang toolchain
-        uses: actions/cache/restore@v6
-        with:
-          path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v4
-
-      - name: Download dizi defconfig
-        uses: actions/download-artifact@v8
-        with:
-          name: dizi-config-${{ github.run_id }}
-          path: out-dizi66.android17
-
-      - name: Build Image for dizi android17
-        run: |
-          set -eo pipefail
-          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          export PATH="$CLANG_DIR/bin:$PATH"
-          export CROSS_COMPILE=aarch64-linux-gnu-
-          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-
-          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            olddefconfig
-
-          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            -j"$(nproc)" Image 2>&1 | tee build-dizi-image.log || {
-            echo "=== IMAGE BUILD ERROR TAIL ==="
-            tail -80 build-dizi-image.log
-            exit 1
-          }
-
-      - name: Upload dizi Image build log
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: dizi-image-build-log-${{ github.run_id }}
-          path: build-dizi-image.log
-          retention-days: 14
-
-      - name: Package dizi Image output
+      - name: Package dizi build output
         run: |
           set -euo pipefail
-          mkdir -p dizi-image-out/arch/arm64/boot dizi-image-out/include/config
-          cp out-dizi66.android17/arch/arm64/boot/Image dizi-image-out/arch/arm64/boot/
-          cp out-dizi66.android17/include/config/kernel.release dizi-image-out/include/config/
+          mkdir -p build-out/arch/arm64/boot/dts/ruan build-out/arch/arm64/boot/dts/vendor/qcom build-out/include/config
+          cp out-dizi66.android17/arch/arm64/boot/Image build-out/arch/arm64/boot/
+          cp out-dizi66.android17/include/config/kernel.release build-out/include/config/
+          [ -d out-dizi66.android17/arch/arm64/boot/dts/ruan ] && \
+            find out-dizi66.android17/arch/arm64/boot/dts/ruan -name "*.dtb" -exec cp -f {} build-out/arch/arm64/boot/dts/ruan/ \;
+          [ -d out-dizi66.android17/arch/arm64/boot/dts/vendor/qcom ] && \
+            find out-dizi66.android17/arch/arm64/boot/dts/vendor/qcom -name "*.dtb" -exec cp -f {} build-out/arch/arm64/boot/dts/vendor/qcom/ \;
+          find out-dizi66.android17 -name "*.ko" -exec cp --parents {} build-out/ \;
+          echo "Image: $(ls -lh build-out/arch/arm64/boot/Image | awk '{print $5}')"
+          echo "DTBs:  $(find build-out -name '*.dtb' | wc -l)"
+          echo "Modules: $(find build-out -name '*.ko' | wc -l)"
 
-      - name: Upload dizi Image artifact
+      - name: Upload dizi build artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: dizi-image-${{ github.run_id }}
-          path: dizi-image-out/
+          name: dizi-build-out-${{ github.run_id }}
+          path: build-out/
           if-no-files-found: error
-          retention-days: 14
-
-  # --- DIZI: Modules — split into categories ---
-
-  dizi-modules:
-    name: "DIZI: Modules (android17)"
-    needs: [dizi-defconfig]
-    if: >-
-      github.event_name == 'workflow_dispatch' &&
-      (github.event.inputs.device == 'all' || github.event.inputs.device == 'dizi')
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Restore AOSP Clang toolchain
-        uses: actions/cache/restore@v6
-        with:
-          path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v4
-
-      - name: Download dizi defconfig
-        uses: actions/download-artifact@v8
-        with:
-          name: dizi-config-${{ github.run_id }}
-          path: out-dizi66.android17
-
-      - name: Build modules for dizi android17
-        run: |
-          set -eo pipefail
-          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          export PATH="$CLANG_DIR/bin:$PATH"
-          export CROSS_COMPILE=aarch64-linux-gnu-
-          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-
-          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            olddefconfig
-
-          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            -j"$(nproc)" modules 2>&1 | tee build-dizi-modules.log || {
-            echo "=== MODULES BUILD ERROR TAIL ==="
-            tail -100 build-dizi-modules.log
-            exit 1
-          }
-
-      - name: Upload dizi modules build log
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: dizi-modules-log-${{ github.run_id }}
-          path: build-dizi-modules.log
-          retention-days: 14
-
-      - name: Package dizi modules output
-        run: |
-          set -euo pipefail
-          mkdir -p dizi-modules-out/include/config
-          find out-dizi66.android17 -name "*.ko" -exec cp --parents {} dizi-modules-out/ \;
-          cp out-dizi66.android17/include/config/kernel.release dizi-modules-out/include/config/
-          echo "Modules packaged: $(find dizi-modules-out -name '*.ko' | wc -l)"
-
-      - name: Upload dizi modules artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: dizi-modules-${{ github.run_id }}
-          path: dizi-modules-out/
-          if-no-files-found: error
-          retention-days: 14
-
-  dizi-dtbs:
-    name: "DIZI: DTBs (android17)"
-    needs: [dizi-defconfig]
-    if: >-
-      github.event_name == 'workflow_dispatch' &&
-      (github.event.inputs.device == 'all' || github.event.inputs.device == 'dizi')
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Restore AOSP Clang toolchain
-        uses: actions/cache/restore@v6
-        with:
-          path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v4
-
-      - name: Download dizi defconfig
-        uses: actions/download-artifact@v8
-        with:
-          name: dizi-config-${{ github.run_id }}
-          path: out-dizi66.android17
-
-      - name: Build DTBs for dizi android17
-        run: |
-          set -eo pipefail
-          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          export PATH="$CLANG_DIR/bin:$PATH"
-          export CROSS_COMPILE=aarch64-linux-gnu-
-          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-
-          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            olddefconfig
-
-          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            -j"$(nproc)" dtbs 2>&1 | tee build-dizi-dtbs.log || {
-            echo "=== DTB BUILD ERROR TAIL ==="
-            tail -80 build-dizi-dtbs.log
-            exit 1
-          }
-
-      - name: Upload dizi DTBs build log
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: dizi-dtbs-log-${{ github.run_id }}
-          path: build-dizi-dtbs.log
-          retention-days: 14
-
-      - name: Package DTBs output
-        run: |
-          set -euo pipefail
-          mkdir -p dizi-dtbs-out/arch/arm64/boot/dts/ruan dizi-dtbs-out/arch/arm64/boot/dts/vendor/qcom
-          if [ -d out-dizi66.android17/arch/arm64/boot/dts/ruan ]; then
-            find out-dizi66.android17/arch/arm64/boot/dts/ruan/ -name "*.dtb" -exec cp -f {} dizi-dtbs-out/arch/arm64/boot/dts/ruan/ \;
-          fi
-          if [ -d out-dizi66.android17/arch/arm64/boot/dts/vendor/qcom ]; then
-            find out-dizi66.android17/arch/arm64/boot/dts/vendor/qcom/ -name "*.dtb" -exec cp -f {} dizi-dtbs-out/arch/arm64/boot/dts/vendor/qcom/ \;
-          fi
-          echo "DTBs packaged: $(find dizi-dtbs-out -name '*.dtb' | wc -l)"
-
-      - name: Upload dizi DTBs artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: dizi-dtbs-${{ github.run_id }}
-          path: dizi-dtbs-out/
-          retention-days: 14
+          retention-days: 7
 
   # ============================================================================
-  # SECTION 4: VERIFY JOBS
-  # ============================================================================
-
-  verify-ruan:
-    name: "Verify: RUAN build outputs"
-    needs: [ruan-image, ruan-modules, ruan-dtbs]
-    if: >-
-      github.event_name == 'workflow_dispatch' &&
-      (github.event.inputs.device == 'all' || github.event.inputs.device == 'ruan')
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Download RUAN build artifacts
-        uses: actions/download-artifact@v8
-        with:
-          pattern: ruan-*
-          path: ruan-artifacts
-
-      - name: Verify RUAN outputs
-        run: |
-          set -euo pipefail
-          IMAGE=$(find ruan-artifacts -name "Image" -path "*/arch/arm64/boot/*" | head -1 || true)
-          if [ -z "$IMAGE" ]; then
-            echo "ERROR: RUAN Kernel Image not found"
-            exit 1
-          fi
-          echo "RUAN Kernel Image verified:"
-          ls -lh "$IMAGE"
-
-          DTB_COUNT=$(find ruan-artifacts -name "*.dtb" | wc -l)
-          echo "RUAN DTBs found: $DTB_COUNT"
-
-          MOD_COUNT=$(find ruan-artifacts -name "*.ko" | wc -l)
-          echo "RUAN modules found: $MOD_COUNT"
-          if [ "$MOD_COUNT" -eq 0 ]; then
-            echo "ERROR: No RUAN kernel modules (.ko) found"
-            exit 1
-          fi
-
-  verify-dizi:
-    name: "Verify: DIZI build outputs"
-    needs: [dizi-image, dizi-modules, dizi-dtbs]
-    if: >-
-      github.event_name == 'workflow_dispatch' &&
-      (github.event.inputs.device == 'all' || github.event.inputs.device == 'dizi')
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Download DIZI build artifacts
-        uses: actions/download-artifact@v8
-        with:
-          pattern: dizi-*
-          path: dizi-artifacts
-
-      - name: Verify DIZI outputs
-        run: |
-          set -euo pipefail
-          IMAGE=$(find dizi-artifacts -name "Image" -path "*/arch/arm64/boot/*" | head -1 || true)
-          if [ -z "$IMAGE" ]; then
-            echo "ERROR: DIZI Kernel Image not found"
-            exit 1
-          fi
-          echo "DIZI Kernel Image verified:"
-          ls -lh "$IMAGE"
-
-          DTB_COUNT=$(find dizi-artifacts -name "*.dtb" | wc -l)
-          echo "DIZI DTBs found: $DTB_COUNT"
-
-          MOD_COUNT=$(find dizi-artifacts -name "*.ko" | wc -l)
-          echo "DIZI modules found: $MOD_COUNT"
-          if [ "$MOD_COUNT" -eq 0 ]; then
-            echo "ERROR: No DIZI kernel modules (.ko) found"
-            exit 1
-          fi
-
-  # ============================================================================
-  # SECTION 5: PACKAGE JOBS
+  # SECTION 4: PACKAGE JOBS
   # ============================================================================
 
   package-ruan:
     name: "Package: RUAN flashable zip"
-    needs: [verify-ruan]
+    needs: [ruan-build]
     if: >-
       github.event_name == 'workflow_dispatch' &&
       (github.event.inputs.device == 'all' || github.event.inputs.device == 'ruan')
@@ -896,32 +304,19 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Download RUAN build artifacts
+      - name: Download ruan build artifacts
         uses: actions/download-artifact@v8
         with:
-          pattern: ruan-*
+          name: ruan-build-out-${{ github.run_id }}
           path: ruan-artifacts
 
       - name: Prepare build root for packaging
         run: |
           set -euo pipefail
-          mkdir -p pkg-root/out-ruan66.android17/arch/arm64/boot
-          mkdir -p pkg-root/out-ruan66.android17/arch/arm64/boot/dts/ruan
-          mkdir -p pkg-root/out-ruan66.android17/arch/arm64/boot/dts/vendor/qcom
-          mkdir -p pkg-root/out-ruan66.android17/include/config
-
-          IMAGE=$(find ruan-artifacts -name "Image" -path "*/arch/arm64/boot/*" | head -1)
-          cp "$IMAGE" pkg-root/out-ruan66.android17/arch/arm64/boot/Image
-
-          REL=$(find ruan-artifacts -name "kernel.release" | head -1)
-          cp "$REL" pkg-root/out-ruan66.android17/include/config/kernel.release
-
-          find ruan-artifacts -path "*/dts/ruan/*.dtb" -exec cp -f {} pkg-root/out-ruan66.android17/arch/arm64/boot/dts/ruan/ \;
-          find ruan-artifacts -path "*/dts/vendor/qcom/*.dtb" -exec cp -f {} pkg-root/out-ruan66.android17/arch/arm64/boot/dts/vendor/qcom/ \;
-          find ruan-artifacts -name "*.ko" -exec cp -f {} pkg-root/out-ruan66.android17/ \;
-
-          echo "Build root contents:"
-          find pkg-root -type f | sort
+          mkdir -p pkg-root/out-ruan66.android17
+          cp -a ruan-artifacts/. pkg-root/out-ruan66.android17/
+          echo "Build root contents (top level):"
+          ls pkg-root/out-ruan66.android17
 
       - name: Package RUAN flashable zip
         run: |
@@ -939,7 +334,7 @@ jobs:
 
   package-dizi:
     name: "Package: DIZI flashable zip"
-    needs: [verify-dizi]
+    needs: [dizi-build]
     if: >-
       github.event_name == 'workflow_dispatch' &&
       (github.event.inputs.device == 'all' || github.event.inputs.device == 'dizi')
@@ -949,32 +344,19 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Download DIZI build artifacts
+      - name: Download dizi build artifacts
         uses: actions/download-artifact@v8
         with:
-          pattern: dizi-*
+          name: dizi-build-out-${{ github.run_id }}
           path: dizi-artifacts
 
       - name: Prepare build root for packaging
         run: |
           set -euo pipefail
-          mkdir -p pkg-root/out-dizi66.android17/arch/arm64/boot
-          mkdir -p pkg-root/out-dizi66.android17/arch/arm64/boot/dts/ruan
-          mkdir -p pkg-root/out-dizi66.android17/arch/arm64/boot/dts/vendor/qcom
-          mkdir -p pkg-root/out-dizi66.android17/include/config
-
-          IMAGE=$(find dizi-artifacts -name "Image" -path "*/arch/arm64/boot/*" | head -1)
-          cp "$IMAGE" pkg-root/out-dizi66.android17/arch/arm64/boot/Image
-
-          REL=$(find dizi-artifacts -name "kernel.release" | head -1)
-          cp "$REL" pkg-root/out-dizi66.android17/include/config/kernel.release
-
-          find dizi-artifacts -path "*/dts/ruan/*.dtb" -exec cp -f {} pkg-root/out-dizi66.android17/arch/arm64/boot/dts/ruan/ \;
-          find dizi-artifacts -path "*/dts/vendor/qcom/*.dtb" -exec cp -f {} pkg-root/out-dizi66.android17/arch/arm64/boot/dts/vendor/qcom/ \;
-          find dizi-artifacts -name "*.ko" -exec cp -f {} pkg-root/out-dizi66.android17/ \;
-
-          echo "Build root contents:"
-          find pkg-root -type f | sort
+          mkdir -p pkg-root/out-dizi66.android17
+          cp -a dizi-artifacts/. pkg-root/out-dizi66.android17/
+          echo "Build root contents (top level):"
+          ls pkg-root/out-dizi66.android17
 
       - name: Package DIZI flashable zip
         run: |
@@ -991,14 +373,9 @@ jobs:
           retention-days: 14
 
   # ============================================================================
-  # SECTION 6: INDEPENDENT RELEASE JOBS
+  # SECTION 5: INDEPENDENT RELEASES
   # ============================================================================
-  # Each device and the recovery image is released independently.
-  # If DIZI fails, RUAN still gets released. No single point of failure.
-
-  # --- Shared release logic (inlined in each job) ---
-  # Each job: download artifact → determine next tag → gather changelogs →
-  # prepare notes → create-or-update release → upload assets
+  # Each device is released independently: a DIZI failure does not block RUAN.
 
   release-ruan:
     name: "Release: RUAN Kernel Zip"
@@ -1080,24 +457,25 @@ jobs:
           Flashable AnyKernel3 kernel zip for **Xiaomi Redmi Pad Pro 5G (ruan)** on Snapdragon 7s Gen 2 (SM7435).
 
           ### Key Specifications & Features
-          - **Kernel Version**: Linux 6.6.192-Clyra-Flip (Long Term Support)
+          - **Kernel Version**: Linux 6.6.192-Cyla-Flip (Long Term Support)
           - **Android Target**: Android 17 (GKI 4.0) only
           - **Device**: RUAN (Redmi Pad Pro 5G / POCO Pad 5G)
           - **Root Management**: KernelSU Next and KowSU
           - **Isolation**: susfs virtual filesystem
           - **SELinux**: Strict Enforcing mode
-          - **Compiler**: Proton Clang (primary) / AOSP Clang r563880c (fallback)
+          - **Compiler**: AOSP Clang r614150 (Android 17)
           - **Boot Fix**: Grey screen at Mi logo resolved
 
           ### Included Deliverables
           - Image.ruan.android17
           - DTBs for RUAN
+          - Kernel modules
 
           ### How to Flash
           1. Download the zip from Releases
           2. Boot to TWRP / OrangeFox recovery
           3. Install -> Flash Zip -> Swipe
-          4. Reboot to System
+          4. Verify the kernel, then reboot to System
 
           $(cat "$PREV_FILE")
           EOF
@@ -1215,18 +593,19 @@ jobs:
           - **Root Management**: KernelSU Next and KowSU
           - **Isolation**: susfs virtual filesystem
           - **SELinux**: Strict Enforcing mode
-          - **Compiler**: Proton Clang (primary) / AOSP Clang r563880c (fallback)
+          - **Compiler**: AOSP Clang r614150 (Android 17)
           - **Boot Fix**: Grey screen at Mi logo resolved
 
           ### Included Deliverables
           - Image.dizi.android17
           - DTBs for DIZI
+          - Kernel modules
 
           ### How to Flash
           1. Download the zip from Releases
           2. Boot to TWRP / OrangeFox recovery
           3. Install -> Flash Zip -> Swipe
-          4. Reboot to System
+          4. Verify the kernel, then reboot to System
 
           $(cat "$PREV_FILE")
           EOF
@@ -1257,4 +636,3 @@ jobs:
               --notes-file /tmp/release-notes.md
           fi
           echo "DIZI release asset upload complete!"
-
