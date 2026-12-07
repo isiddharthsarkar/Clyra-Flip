@@ -279,3 +279,28 @@ make[1]: *** [/home/runner/work/Clyra-Flip/Clyra-Flip/Makefile:252: __sub-make] 
 make[2]: *** [/home/runner/work/Clyra-Flip/Clyra-Flip/Makefile:1273: vmlinux] Error 2
 make[3]: *** [../scripts/Makefile.vmlinux:37: vmlinux] Error 1
 ```
+
+---
+
+## Run 47857614272 - 2026-12-07 16:16 UTC (failure)
+
+- Commit: `cb5df17ed0035afac85ae5941ed12e35472c29aa`
+- Trigger: workflow_dispatch
+- Run: https://github.com/isiddharthsarkar/Clyra-Flip/actions/runs/47857614272
+
+### Failed jobs / errors
+
+```
+ld.lld: error: undefined symbol: gh_get_nr_vcpus
+ld.lld: error: undefined symbol: gh_poll_vcpu_run
+ld.lld: error: undefined symbol: gh_proxy_sched_exit
+ld.lld: error: undefined symbol: gh_proxy_sched_init
+ld.lld: error: undefined symbol: gh_vcpu_create_wq
+ld.lld: error: undefined symbol: gh_vcpu_run
+ld.lld: error: undefined symbol: gh_vm_supports_proxy_sched
+ld.lld: error: undefined symbol: gh_wakeup_all_vcpus
+make: *** [Makefile:252: __sub-make] Error 2
+make[1]: *** [/home/runner/work/Clyra-Flip/Clyra-Flip/Makefile:252: __sub-make] Error 2
+make[2]: *** [/home/runner/work/Clyra-Flip/Clyra-Flip/Makefile:1273: vmlinux] Error 2
+make[3]: *** [../scripts/Makefile.vmlinux:37: vmlinux] Error 1
+```
