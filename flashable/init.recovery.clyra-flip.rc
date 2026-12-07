@@ -1,8 +1,16 @@
 # Clyra-Flip 6.6.192 Recovery Init
-# Adds support for Clyra-Flip 6.6 kernel in OrangeFox recovery
+# Supports both RUAN (5G) and DIZI (WiFi) on SM7435 "parrot" platform
 #
 
 on early-init
+    # Detect device from device tree or boot properties
+    setprop ro.clyra.flip.device.init 1
+
+    # Detect device model
+    # RUAN = Redmi Pad Pro 5G / POCO Pad 5G (2405CPCFAG)
+    # DIZI = Redmi Pad Pro WiFi / POCO Pad WiFi (2405CPCFBG)
+    setprop ro.clyra.flip.device.detect 1
+
     # Disable 5.10 vendor module loading - incompatible with 6.6 kernel
     write /proc/sys/kernel/modules_disabled 1
     setprop module.ignore_loads 1
@@ -12,8 +20,30 @@ on init
     setprop ro.clyra.flip.version 6.6.192-Clyra-Flip
     setprop ro.clyra.flip.kernel 6.6
 
+    # Detect device from DT model or build properties
+    # RUAN has 5G modem, DIZI is WiFi only
+    # Check for 5G modem presence to distinguish ruan from dizi
+    if [ -e /dev/block/bootdevice/by-name/modem ]; then
+        setprop ro.clyra.flip.device.model ruan
+        setprop ro.product.device ruan
+    else
+        setprop ro.clyra.flip.device.model dizi
+        setprop ro.product.device dizi
+    fi
+
 on fs
     # Ensure recovery can access 6.6 kernel modules path if needed
     mkdir /vendor/lib/modules/1.1 0755 root root
     # Create empty modules.load to prevent 5.10 module loading
     write /vendor/lib/modules/1.1/modules.load "# Clyra-Flip 6.6 - no 5.10 modules"
+
+    # Set device-specific properties based on detected device
+    if [ "$(getprop ro.clyra.flip.device.model)" = "ruan" ]; then
+        setprop ro.product.model "Redmi Pad Pro 5G"
+        setprop ro.product.name "Clyra-Flip-ruan"
+        setprop ro.clyra.flip.device.type 5g
+    else
+        setprop ro.product.model "Redmi Pad Pro WiFi"
+        setprop ro.product.name "Clyra-Flip-dizi"
+        setprop ro.clyra.flip.device.type wifi
+    fi
