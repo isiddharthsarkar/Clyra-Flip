@@ -7,16 +7,22 @@ Log of successful GitHub Actions runs for the Clyra-Flip kernel workflow
 
 ---
 
-_No successful builds recorded yet._
+## Run 47521833350 - 2026-12-05 (39m 16s)
 
-The most recent runs:
+- Commit: `37868fddf`
+- Branch: `arena/9efedea3-clyra-flip`
+- Trigger: workflow_dispatch
+- Run: https://github.com/isiddharthsarkar/Clyra-Flip/actions/runs/47521833350
 
-| Run | Date | Result |
-| :--- | :--- | :--- |
-| 47827770654 | 2026-12-07 | In progress (clang r614150) |
-| 47826940264 | 2026-12-07 | Cancelled (superseded by r563880 decision) |
-| 47825773615 | 2026-12-07 | Failed — clang URLs 404/400 (see build-failed.md) |
-| 47627274233 | 2026-12-06 | Failed — missing `trace/events/fastrpc.h` |
-| 47625948275 | 2026-12-06 | Failed — missing `qrng.h`, `DRM_PANEL_EVENT_HBM_*` |
+---
 
-See [build-failed.md](build-failed.md) for full failure logs and root causes.
+## Run 47622298664 - 2026-12-06 (23m 27s)
+
+- Commit: `1a25a913e`
+- Branch: `main`
+- Trigger: workflow_dispatch
+- Run: https://github.com/isiddharthsarkar/Clyra-Flip/actions/runs/47622298664
+
+---
+
+See [build-failed.md](build-failed.md) for failure logs and root causes.
