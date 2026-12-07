@@ -73,6 +73,8 @@ Clyra-Flip uses AnyKernel3 to patch the kernel image directly into your active b
 > **Bootloop Protection**: After flashing, the device reboots to recovery instead of system, so you can verify the kernel was flashed correctly before booting Android. If something went wrong, you stay in recovery instead of being trapped in a bootloop.
 > Set `CLYRA_NO_AUTO_REBOOT=1` before flashing to skip the automatic reboot-to-recovery.
 >
+> **Speed-Up cleanup**: The installer clears dalvik/code/package/resource caches, Xiaomi debug dirs and empty media dirs (integrated from the Speed-Up module by Siddharth_Sarkar). Old call/SMS/MIUI backup trimming runs only if you set `CLYRA_TRIM_BACKUPS=1` before flashing.
+>
 > **Boot Logo Fix**: The grey screen at Mi logo during boot (~10 seconds) has been resolved. The kernel now initializes the framebuffer early to prevent the delay.
 >
 > After flashing, verify in **Settings -> About tablet -> Kernel version** that `6.6.192-Clyra-Flip` is reported.

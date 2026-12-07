@@ -356,22 +356,30 @@ if [ "${CLYRA_NO_AUTO_REBOOT:-0}" != "1" ]; then
   ui_print " "
   ui_print "Clearing cache and dalvik cache..."
 
-  # /cache (absent on some A/B devices)
-  if [ -d /cache ]; then
-    mount /cache 2>/dev/null || true
-    rm -rf /cache/* 2>/dev/null || true
-    ui_print "Cache cleared."
+  # Run the integrated Speed-Up cleanup (based on Speed-Up-Module by
+  # Siddharth_Sarkar): clears dalvik/code/package/resource caches, Xiaomi
+  # debug dirs and empty media dirs. Backup trimming is opt-in via
+  # CLYRA_TRIM_BACKUPS=1.
+  if [ -f "$AKHOME/cleanup.sh" ]; then
+    chmod 0755 "$AKHOME/cleanup.sh" 2>/dev/null || true
+    sh "$AKHOME/cleanup.sh" || ui_print "WARNING: cleanup.sh reported an issue - continuing."
+    ui_print "Cache/dalvik cleanup complete."
   else
-    ui_print "No /cache partition (A/B device) - skipping."
-  fi
-
-  # Dalvik cache lives in /data; only reachable when /data is mounted
-  if [ -d /data/dalvik-cache ]; then
-    rm -rf /data/dalvik-cache/* 2>/dev/null || true
-    ui_print "Dalvik cache cleared."
-  else
-    ui_print "WARNING: /data not mounted (encrypted?) - dalvik cache not cleared."
-    ui_print "         Wipe manually: Wipe -> Advanced -> Dalvik/ART Cache."
+    # Fallback: minimal cache clear
+    if [ -d /cache ]; then
+      mount /cache 2>/dev/null || true
+      rm -rf /cache/* 2>/dev/null || true
+      ui_print "Cache cleared."
+    else
+      ui_print "No /cache partition (A/B device) - skipping."
+    fi
+    if [ -d /data/dalvik-cache ]; then
+      rm -rf /data/dalvik-cache/* 2>/dev/null || true
+      ui_print "Dalvik cache cleared."
+    else
+      ui_print "WARNING: /data not mounted (encrypted?) - dalvik cache not cleared."
+      ui_print "         Wipe manually: Wipe -> Advanced -> Dalvik/ART Cache."
+    fi
   fi
   sync
 
