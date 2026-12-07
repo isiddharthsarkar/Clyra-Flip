@@ -700,7 +700,9 @@ int ipa_eth_client_conn_pipes(struct ipa_eth_client *client)
 		}
 	}
 	if (!ipa_eth_ctx->client[client_type][inst_id].existed) {
+#ifdef CONFIG_DEBUG_FS
 		ipa3_eth_debugfs_add_node(client);
+#endif
 		ipa_eth_ctx->client[client_type][inst_id].existed = true;
 	}
 	mutex_unlock(&ipa_eth_ctx->lock);
