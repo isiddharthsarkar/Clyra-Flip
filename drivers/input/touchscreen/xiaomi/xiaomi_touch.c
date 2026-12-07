@@ -144,6 +144,12 @@ struct xiaomi_touch *xiaomi_touch_dev_get(int minor)
 		return NULL;
 }
 
+struct xiaomi_touch_interface *xiaomi_touch_get_interface(void)
+{
+	return touch_pdata ? touch_pdata->touch_data : NULL;
+}
+EXPORT_SYMBOL_GPL(xiaomi_touch_get_interface);
+
 struct class *get_xiaomi_touch_class(void)
 {
 	return xiaomi_touch_dev.class;

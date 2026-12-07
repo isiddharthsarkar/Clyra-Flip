@@ -130,6 +130,8 @@ struct xiaomi_touch_pdata{
 
 struct xiaomi_touch *xiaomi_touch_dev_get(int minor);
 
+struct xiaomi_touch_interface *xiaomi_touch_get_interface(void);
+
 extern struct class *get_xiaomi_touch_class(void);
 
 extern struct device *get_xiaomi_touch_dev(void);

@@ -40,9 +40,11 @@ static struct xiaomi_pen *xiaomi_pen_dev;
 
 static int xiaomi_pen_get_mode_value(struct xiaomi_touch *touch, int mode)
 {
-	if (!touch || !touch->touch_data || !touch->touch_data->getModeValue)
+	struct xiaomi_touch_interface *touch_data = xiaomi_touch_get_interface();
+
+	if (!touch || !touch_data || !touch_data->getModeValue)
 		return -EINVAL;
-	return touch->touch_data->getModeValue(mode);
+	return touch_data->getModeValue(mode, 0);
 }
 
 static void xiaomi_pen_report(struct work_struct *work)

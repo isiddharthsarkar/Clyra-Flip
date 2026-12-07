@@ -56,11 +56,11 @@ endif
 ifeq ($(CONFIG_STACKPROTECTOR_PER_TASK),y)
 prepare: stack_protector_prepare
 stack_protector_prepare: prepare0
-	$(eval KBUILD_CFLAGS += -mstack-protector-guard=sysreg		  \
+	$(eval SP_OFFSET := $(shell awk '{if ($$2 == "TSK_STACK_CANARY") print $$3;}' \
+				include/generated/asm-offsets.h))
+	$(if $(SP_OFFSET),$(eval KBUILD_CFLAGS += -mstack-protector-guard=sysreg	  \
 				-mstack-protector-guard-reg=sp_el0	  \
-				-mstack-protector-guard-offset=$(shell	  \
-			awk '{if ($$2 == "TSK_STACK_CANARY") print $$3;}' \
-					include/generated/asm-offsets.h))
+				-mstack-protector-guard-offset=$(SP_OFFSET)))
 endif
 
 ifeq ($(CONFIG_ARM64_BTI_KERNEL),y)
