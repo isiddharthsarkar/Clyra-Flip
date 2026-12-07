@@ -209,6 +209,50 @@ if [ -e "$byname/vendor_boot$slot" ]; then
 fi
 ## end vendor_boot install
 
+# --- Flash OrangeFox recovery image (if included in zip) --------------------
+if [ -f "$AKHOME/recovery.img" ]; then
+  ui_print " "
+  ui_print "Flashing OrangeFox R11.3 recovery image..."
+
+  # Detect recovery partition
+  REC_PART=""
+  for byname in /dev/block/bootdevice/by-name /dev/block/by-name; do
+    if [ -e $byname/recovery ]; then
+      REC_PART=$byname/recovery
+      break
+    fi
+  done
+
+  if [ -z "$REC_PART" ]; then
+    # Try alternative recovery partition names
+    for name in recovery_a recovery_b recovery_ab; do
+      for byname in /dev/block/bootdevice/by-name /dev/block/by-name; do
+        if [ -e $byname/$name ]; then
+          REC_PART=$byname/$name
+          break 2
+        fi
+      done
+    done
+  fi
+
+  if [ -z "$REC_PART" ]; then
+    ui_print "WARNING: recovery partition not found — skipping recovery flash"
+    ui_print "         You can manually flash recovery.img via fastboot:"
+    ui_print "         fastboot flash recovery recovery.img"
+  else
+    BLOCK=$REC_PART;
+    IS_SLOT_DEVICE=0;
+    RAMDISK_COMPRESSION=auto;
+    PATCH_VBMETA_FLAG=auto;
+
+    reset_ak;
+    split_boot;
+    flash_boot;
+    ui_print "OrangeFox R11.3 recovery flashed to $REC_PART"
+  fi
+fi
+## end recovery image flash
+
 ui_print " "
 ui_print "========================================================"
 ui_print "  Clyra-Flip Kernel successfully installed for $DEVICE!"

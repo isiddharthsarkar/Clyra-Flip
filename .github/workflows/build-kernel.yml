@@ -32,6 +32,11 @@ on:
         options:
           - 'true'
           - 'false'
+      orangefox_recovery_url:
+        description: 'OrangeFox R11.3 recovery image URL (optional)'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: write
@@ -1256,6 +1261,16 @@ jobs:
           echo "=== Head Executive: Universal Zip & Release ==="
           find package-artifacts -name "*.zip" -type f | sort
 
+      - name: Download OrangeFox recovery image (if URL provided)
+        if: github.event.inputs.orangefox_recovery_url != ''
+        run: |
+          set -euo pipefail
+          RECOVERY_URL="${{ github.event.inputs.orangefox_recovery_url }}"
+          echo "Downloading OrangeFox recovery image from: $RECOVERY_URL"
+          curl -fsSL --retry 3 --retry-delay 5 "$RECOVERY_URL" -o package-artifacts/OrangeFox-R11.3-recovery.img
+          echo "Recovery image downloaded: $(stat -c%s package-artifacts/OrangeFox-R11.3-recovery.img) bytes"
+          ls -lh package-artifacts/OrangeFox-R11.3-recovery.img
+
       - name: Determine next release tag
         id: version
         run: |
@@ -1313,6 +1328,17 @@ jobs:
           set -euo pipefail
           TAG="${{ steps.version.outputs.tag }}"
           PREV_FILE="${{ steps.changelogs.outputs.prev_notes_file }}"
+          RECOVERY_NOTE=""
+          if [ -f package-artifacts/OrangeFox-R11.3-recovery.img ]; then
+            RECOVERY_NOTE="
+          ### OrangeFox Recovery (R11.3)
+          - **Recovery Image**: OrangeFox-R11.3-recovery.img (included in this release)
+          - **Device Support**: RUAN (5G) and DIZI (WiFi)
+          - **Flash Method**: Included in the flashable zip — anykernel.sh flashes it automatically
+          - **Manual Flash**: fastboot flash recovery OrangeFox-R11.3-recovery.img
+          - **Note**: OrangeFox R11.3 is ported from Garnet — not perfect but functional
+          "
+          fi
           cat << EOF > /tmp/release-notes.md
           # Clyra-Flip Kernel $TAG (Universal Release - Android 17 / 6.6.192)
 
@@ -1324,19 +1350,26 @@ jobs:
           - **Root Management**: KernelSU Next and KowSU
           - **Isolation**: susfs virtual filesystem
           - **SELinux**: Strict Enforcing mode
-          - **Compiler**: AOSP Clang toolchain (clang-r416183b)
+          - **Compiler**: Proton Clang (primary) / AOSP Clang r563880c (fallback)
           - **Boot Fix**: Grey screen at Mi logo resolved
 
           ### Included Deliverables
           - Image.ruan.android17
           - Image.dizi.android17
           - DTBs for both devices
+          - OrangeFox R11.3 Recovery Image (if URL provided in workflow)
 
           ### How to Flash
           1. Download the zip from Releases
           2. Boot to TWRP / OrangeFox recovery
           3. Install -> Flash Zip -> Swipe
           4. Reboot to System
+
+          ### Recovery Image Flashing
+          If OrangeFox-R11.3-recovery.img is included in this release:
+          - anykernel.sh automatically flashes it to the recovery partition
+          - Or flash manually: fastboot flash recovery OrangeFox-R11.3-recovery.img
+          $RECOVERY_NOTE
 
           $(cat "$PREV_FILE")
           EOF
@@ -1356,13 +1389,21 @@ jobs:
           fi
           echo "Found zips: ${ZIP_FILES[*]}"
           echo "Target release tag: $TAG"
+
+          # Collect all release assets (zips + optional recovery image)
+          ASSETS=("${ZIP_FILES[@]}")
+          if [ -f package-artifacts/OrangeFox-R11.3-recovery.img ]; then
+            ASSETS+=("package-artifacts/OrangeFox-R11.3-recovery.img")
+            echo "Found recovery image: OrangeFox-R11.3-recovery.img"
+          fi
+
           if gh release view "$TAG" --json tagName -q '.tagName' 2>/dev/null | grep -qx "$TAG"; then
             echo "Release $TAG exists, updating assets and notes..."
-            gh release upload "$TAG" "${ZIP_FILES[@]}" --clobber
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber
             gh release edit "$TAG" --notes-file /tmp/release-notes.md
           else
             echo "Creating GitHub Release $TAG..."
-            gh release create "$TAG" "${ZIP_FILES[@]}" \
+            gh release create "$TAG" "${ASSETS[@]}" \
               --title "Clyra-Flip Kernel $TAG (Android 17 / 6.6.192)" \
               --notes-file /tmp/release-notes.md
           fi
