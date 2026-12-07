@@ -135,3 +135,56 @@ make[6]: *** [../scripts/Makefile.build:243: techpack/display/msm/sde/sde_rm.o] 
 make[6]: *** [../scripts/Makefile.build:480: drivers/input/touchscreen/xiaomi] Error 2
 make[7]: *** [../scripts/Makefile.build:243: drivers/input/touchscreen/xiaomi/xiaomi_pen.o] Error 1
 ```
+
+---
+
+## Run 47836740554 - 2026-12-07 14:18 UTC (failure)
+
+- Commit: `cf1ce99c241105063a758b35d845cb3f560964ad`
+- Trigger: workflow_dispatch
+- Run: https://github.com/isiddharthsarkar/Clyra-Flip/actions/runs/47836740554
+
+### Failed jobs / errors
+
+```
+../include/uapi/linux/types.h:5:10: fatal error: 'asm/types.h' file not found
+ld.lld: error: duplicate symbol: dumpstate
+ld.lld: error: duplicate symbol: msm_atomic_check
+ld.lld: error: duplicate symbol: msm_clk_bulk_get_clock
+ld.lld: error: duplicate symbol: msm_clk_get
+ld.lld: error: duplicate symbol: msm_gem_cpu_fini
+ld.lld: error: duplicate symbol: msm_gem_cpu_prep
+ld.lld: error: duplicate symbol: msm_gem_dumb_create
+ld.lld: error: duplicate symbol: msm_gem_dumb_map_offset
+ld.lld: error: duplicate symbol: msm_gem_get_iova
+ld.lld: error: duplicate symbol: msm_gem_get_vaddr
+ld.lld: error: duplicate symbol: msm_gem_import
+ld.lld: error: duplicate symbol: msm_gem_madvise
+ld.lld: error: duplicate symbol: msm_gem_mmap_offset
+ld.lld: error: duplicate symbol: msm_gem_new
+ld.lld: error: duplicate symbol: msm_gem_new_handle
+ld.lld: error: duplicate symbol: msm_gem_object_set_name
+ld.lld: error: duplicate symbol: msm_gem_prime_get_sg_table
+ld.lld: error: duplicate symbol: msm_gem_prime_import_sg_table
+ld.lld: error: duplicate symbol: msm_gem_prime_pin
+ld.lld: error: duplicate symbol: msm_gem_prime_vmap
+ld.lld: error: duplicate symbol: msm_gem_prime_vunmap
+ld.lld: error: duplicate symbol: msm_gem_put_vaddr
+ld.lld: error: duplicate symbol: msm_gem_unpin_iova
+ld.lld: error: duplicate symbol: msm_gem_vunmap
+ld.lld: error: duplicate symbol: msm_ioremap
+ld.lld: error: too many errors emitted, stopping now (use --error-limit=0 to see all errors)
+make: *** [Makefile:252: __sub-make] Error 2
+make[1]: *** [/home/runner/work/Clyra-Flip/Clyra-Flip/Makefile:252: __sub-make] Error 2
+make[2]: *** [/home/runner/work/Clyra-Flip/Clyra-Flip/Makefile:1254: vmlinux_o] Error 2
+make[2]: *** [/home/runner/work/Clyra-Flip/Clyra-Flip/Makefile:1965: modpost] Error 2
+make[2]: *** [/home/runner/work/Clyra-Flip/Clyra-Flip/Makefile:2013: lib] Error 2
+make[2]: *** [/home/runner/work/Clyra-Flip/Clyra-Flip/Makefile:2013: net] Error 2
+make[3]: *** No rule to make target 'scripts/mod/modpost', needed by 'drivers/media/Module.symvers'.  Stop.
+make[3]: *** [../scripts/Makefile.build:480: lib/crypto] Error 2
+make[3]: *** [../scripts/Makefile.build:480: lib/kunit] Error 2
+make[3]: *** [../scripts/Makefile.build:480: net/8021q] Error 2
+make[3]: *** [../scripts/Makefile.build:480: net/core] Error 2
+make[3]: *** [../scripts/Makefile.build:480: net/vmw_vsock] Error 2
+make[3]: *** [../scripts/Makefile.vmlinux_o:62: vmlinux.o] Error 1
+```
