@@ -206,8 +206,8 @@ else
        find "$RAMDISK/vendor/lib/modules/1.1" -name "*.ko" 2>/dev/null | grep -q .; then
       RD_NEEDS=1
     fi
-    # clyra-flip init missing?
-    [ -f "$RAMDISK/init.recovery.clyra-flip.rc" ] || RD_NEEDS=1
+    # clyra-flip init missing or outdated?
+    grep -q "CLYRA_RC_VERSION 2" "$RAMDISK/init.recovery.clyra-flip.rc" 2>/dev/null || RD_NEEDS=1
     # screen not set to the tablet resolution?
     if [ -f "$RAMDISK/twres/ui.xml" ] && ! grep -q 'width="2560"' "$RAMDISK/twres/ui.xml"; then
       RD_NEEDS=1
@@ -240,9 +240,9 @@ else
         > "$RAMDISK/vendor/lib/modules/1.1/modules.load"
       ui_print "Recovery 5.10 modules removed (~90MB freed)"
     fi
-    if [ ! -f "$RAMDISK/init.recovery.clyra-flip.rc" ] && [ -f "$AKHOME/init.recovery.clyra-flip.rc" ]; then
+    if [ -f "$AKHOME/init.recovery.clyra-flip.rc" ]; then
       cp -f "$AKHOME/init.recovery.clyra-flip.rc" "$RAMDISK/init.recovery.clyra-flip.rc"
-      ui_print "init.recovery.clyra-flip.rc added to recovery ramdisk"
+      ui_print "init.recovery.clyra-flip.rc installed (v2)"
     fi
     if grep -qE 'dizi' "$RAMDISK/default.prop" "$RAMDISK/prop.default" 2>/dev/null; then
       for pf in "$RAMDISK/default.prop" "$RAMDISK/prop.default"; do

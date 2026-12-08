@@ -7,6 +7,8 @@
 # NOTE: init builtins (chmod/chown/write) take exactly one path each,
 # so every entry is on its own line.
 #
+# CLYRA_RC_VERSION 2
+#
 
 on early-init
     # Skip 5.10 vendor module loading - incompatible with 6.6 kernel.
@@ -42,6 +44,21 @@ on boot
     chown system system /sys/class/leds/vibrator/activate
     chmod 0664 /sys/class/timed_output/vibrator/enable
     chown system system /sys/class/timed_output/vibrator/enable
+
+# --- KeyMint service ---------------------------------------------------------
+# vendor/etc/init/android.hardware.security.keymint-service-qti.rc is not
+# imported by recovery's init.rc, so keystore2 cannot find KeyMint and falls
+# back to keymaster@4.0 (not shipped) and panics - breaking /data decryption.
+# Start it from here instead.
+on property:vendor.sys.listeners.registered=true
+    start keymint-qti
+
+service keymint-qti /system/bin/android.hardware.security.keymint-service-qti
+    user root
+    group root
+    setenv LD_LIBRARY_PATH /vendor/lib64:/vendor/lib:/system/lib64:/system/lib:/sbin
+    disabled
+    seclabel u:r:recovery:s0
 
 # --- Post-reboot recheck -----------------------------------------------------
 # After the installer patches recovery it reboots here. The recheck script
