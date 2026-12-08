@@ -3,8 +3,8 @@
 #
 
 on early-init
-    # Disable 5.10 vendor module loading - incompatible with 6.6 kernel
-    write /proc/sys/kernel/modules_disabled 1
+    # Skip 5.10 vendor module loading - incompatible with 6.6 kernel.
+    # NOTE: do NOT set modules_disabled=1 (irreversible, breaks later loads).
     setprop module.ignore_loads 1
 
 on init

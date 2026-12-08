@@ -105,7 +105,16 @@ elif [ -f "Image" ]; then
     ui_print "--------------------------------------------------------"
     abort "Aborting installation..."
   fi
-  ui_print "Using bundled Image (Clyra-Flip 6.6.192 verified)"
+  # Per-device zips name their kernel Image.<device>.android17. If it is
+  # missing for the detected device, this zip was built for the OTHER
+  # tablet - do not silently flash the bundled Image.
+  ui_print " "
+  ui_print "--------------------------------------------------------"
+  ui_print "ERROR: This zip has no kernel for '$DEVICE'!"
+  ui_print "It was probably built for the other tablet."
+  ui_print "Flash the Clyra-Flip zip matching your device."
+  ui_print "--------------------------------------------------------"
+  abort "Aborting installation..."
 else
   available=$(ls Image.* 2>/dev/null | tr '\n' ' ')
   ui_print " "
@@ -259,13 +268,16 @@ else
       ui_print "Kernel staged for recovery: Clyra-Flip 6.6.192"
     fi
 
-    if [ -f "$RAMDISK/vendor/lib/modules/1.1/modules.load" ]; then
-      {
-        echo "# Modules disabled for Clyra-Flip 6.6 kernel"
-        echo "# All 5.10 modules are incompatible with 6.6 kernel"
-        echo "# module.ignore_loads=1 is set in cmdline to skip vendor module loading"
-      } > "$RAMDISK/vendor/lib/modules/1.1/modules.load"
-      ui_print "Recovery 5.10 modules disabled (modules.load emptied)"
+    # Remove the incompatible 5.10 vendor modules: they can never load on the
+    # 6.6 kernel (module.ignore_loads=1, KMI mismatch) and take ~90MB of the
+    # ramdisk. Deleting them is what makes the 6.6 kernel fit in the 100MB
+    # recovery partition.
+    if [ -d "$RAMDISK/vendor/lib/modules/1.1" ]; then
+      rm -rf "$RAMDISK/vendor/lib/modules/1.1"
+      mkdir -p "$RAMDISK/vendor/lib/modules/1.1"
+      echo "# Modules disabled for Clyra-Flip 6.6 kernel" \
+        > "$RAMDISK/vendor/lib/modules/1.1/modules.load"
+      ui_print "Recovery 5.10 modules removed (~90MB freed)"
     fi
     if [ -f "$AKHOME/init.recovery.clyra-flip.rc" ]; then
       cp -f "$AKHOME/init.recovery.clyra-flip.rc" "$RAMDISK/init.recovery.clyra-flip.rc"

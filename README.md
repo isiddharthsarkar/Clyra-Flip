@@ -284,7 +284,7 @@ The recovery partition is patched in place at flash time — no large binary is 
 1. Extracts the recovery already on the device (`split_boot` + `unpack_ramdisk`)
 2. **Swaps the kernel** for the 6.6 Clyra-Flip `Image` — recovery boots with Clyra-Flip 6.6.192, not caramel 5.10
 3. **Patches the ramdisk**:
-   - `vendor/lib/modules/1.1/modules.load` emptied (5.10 modules won't load on 6.6)
+   - 5.10 vendor modules removed (~90MB freed) - they cannot load on 6.6
    - `init.recovery.clyra-flip.rc` added (`module.ignore_loads=1`, version props)
    - Device naming `dizi` → `parrot` (platform name shared by both)
    - Screen resolution `1080x1920` → `2560x1600` (tablet landscape)
