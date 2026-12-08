@@ -20,7 +20,7 @@ Clyra-Flip provides a 6.6 LTS kernel for the Redmi Pad Pro and POCO Pad tablets 
 ## Key Highlights
 
 - **Linux 6.6.192 LTS**: Modern long-term stable base, purpose-built for ruan/dizi
-- **ThinLTO**: `CONFIG_LTO_CLANG_THIN=y` keeps the Image small enough for the 100MB recovery partition
+- **Recovery-fit Image**: the installer removes ~90MB of incompatible 5.10 modules from the recovery ramdisk; `CONFIG_LTO_CLANG_THIN=y` is set for further shrinking when the toolchain supports it
 - **Android 17 Target**: GKI 4.0 compliant, Android 17 only
 - **Root Support**: KernelSU Next and KowSU integration with `/dev/ksun` and `/dev/kowsu`
 - **Root Concealment**: Integrated **susfs** virtual filesystem for banking apps and Play Integrity

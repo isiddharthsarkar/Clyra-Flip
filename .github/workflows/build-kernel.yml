@@ -176,6 +176,8 @@ jobs:
           mkdir -p build-out/arch/arm64/boot/dts/ruan build-out/arch/arm64/boot/dts/vendor/qcom build-out/include/config
           cp out-unified.android17/arch/arm64/boot/Image build-out/arch/arm64/boot/
           cp out-unified.android17/include/config/kernel.release build-out/include/config/
+          # keep the effective config for diagnostics (not packaged into the zip)
+          cp out-unified.android17/.config build-out/include/config/effective.config
           [ -d out-unified.android17/arch/arm64/boot/dts/ruan ] && \
             find out-unified.android17/arch/arm64/boot/dts/ruan -name "*.dtb" -exec cp -f {} build-out/arch/arm64/boot/dts/ruan/ \;
           [ -d out-unified.android17/arch/arm64/boot/dts/vendor/qcom ] && \
