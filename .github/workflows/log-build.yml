@@ -6,7 +6,7 @@ name: Record Build Result
 
 on:
   workflow_run:
-    workflows: ["Build Clyra-Flip Kernel 6.6.192 (Granular Split Pipeline)"]
+    workflows: ["Build Clyra-Flip Kernel 6.6.192 (Unified Pipeline)"]
     types: [completed]
 
 permissions:

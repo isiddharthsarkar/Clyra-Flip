@@ -27,7 +27,7 @@ Clyra-Flip provides a 6.6 LTS kernel for the Redmi Pad Pro and POCO Pad tablets 
 - **Strict SELinux Enforcing**: Boots and runs in Enforcing mode only
 - **Stock Vendor Compatibility**: Module signature enforcement disabled so stock Xiaomi `/vendor_dlkm` modules load cleanly
 - **Qualcomm CAF Platform**: Audio, camera (CAMSS), display (MSM DRM/DPU), power management (SPMI, RPMH, PDC, CPR, LLCC), interconnect, and shared memory (SMEM)
-- **Universal Flashable Zip**: Single AnyKernel3 package for both `ruan` and `dizi` on Android 17 with automatic hardware detection
+- **Unified Kernel**: A single Image serves both `ruan` and `dizi` (shared SM7435 "parrot" platform and `ruan.dtb`) - one universal AnyKernel3 zip with automatic hardware detection
 - **Pen Support**: Active stylus support for Redmi/POCO Pen (`BTN_STYLUS`, `BTN_STYLUS2`, pressure sensitivity)
 - **Boot Fix**: Grey screen at Mi logo during boot (~10 seconds) resolved via early framebuffer initialization
 
@@ -46,8 +46,15 @@ Clyra-Flip supports **only** these two device codename variants. No other Xiaomi
 
 ## Latest Build (v1.0.1)
 
-| Build | File | Device | Android | Kernel |
+| Build | File | Devices | Android | Kernel |
 | :--- | :--- | :--- | :--- | :--- |
+| **UNIVERSAL** | `clyra-flip-kernel-universal-android17-6.6.192-Clyra-Flip-*.zip` | Redmi Pad Pro 5G / POCO Pad 5G (`ruan`) **and** Redmi Pad Pro WiFi / POCO Pad WiFi (`dizi`) | Android 17 | 6.6.192-Clyra-Flip |
+
+Download the latest release from [GitHub Releases](https://github.com/isiddharthsarkar/Clyra-Flip/releases) — the release page includes the full changelog.
+
+One zip serves both tablets: the RUAN and DIZI kernels are effectively identical (the configs differ only by `CONFIG_SIMTRAY_STATUS` and both use the shared `ruan.dtb`), so the installer auto-detects the device and uses the same Image either way.
+
+--- | :--- | :--- | :--- | :--- |
 | **RUAN** | `clyra-flip-kernel-ruan-android17-6.6.192-Clyra-Flip-gki-gf3decb5536bb-20261207-1714.zip` | Redmi Pad Pro 5G / POCO Pad 5G (`ruan`) | Android 17 | 6.6.192-Clyra-Flip |
 | **DIZI** | `clyra-flip-kernel-dizi-android17-6.6.192-Clyra-Flip-gki-gf3decb5536bb-20261207-1713.zip` | Redmi Pad Pro WiFi / POCO Pad WiFi (`dizi`) | Android 17 | 6.6.192-Clyra-Flip |
 
@@ -127,10 +134,35 @@ export CLANG_DIR=/path/to/clang-r416183b
 
 The GitHub Actions pipeline (`build-kernel.yml`) runs **manual `workflow_dispatch` only** — no `push` trigger. Trigger it from the Actions tab.
 
-### Per-Device Pipeline (7 jobs)
+### Unified Pipeline (4 jobs)
 
-| Stage | Jobs |
+| Stage | Job |
 | :--- | :--- |
+| **Setup** | `setup-environment` — clang toolchain (AOSP r614150, cached) |
+| **Build** | `build` — one compile: defconfig + `make Image modules dtbs` |
+| **Package** | `package` — one universal AnyKernel3 zip (both device names, shared DTB) |
+| **Release** | `release` — auto-incremented tag (`v1.0.1 → v1.0.2 → …`), previous changelogs appended |
+
+One compile serves both tablets, keeping GitHub Actions minutes to a minimum.
+
+### Automatic Run Logging
+
+A companion workflow (`log-build.yml`) records every run result:
+
+- Failures/cancellations → [logs/build-failed.md](logs/build-failed.md) with deduplicated error lines
+- Successes → [logs/build-success.md](logs/build-success.md)
+
+### Toolchain
+
+| Priority | Toolchain |
+| :--- | :--- |
+| 1 | AOSP Clang r614150 (Android 17) |
+| 2 | AOSP Clang r563880 (Android 16) |
+| 3 | AOSP Clang r416183b (known-good GKI) |
+
+Ubuntu/system clang is **not supported** — the build fails rather than falling back to it.
+
+--- | :--- |
 | **Setup** | `setup-environment` — clang toolchain (AOSP r614150, cached) |
 | **Build** | `ruan-build`, `dizi-build` — defconfig + `make Image modules dtbs` in one job per device |
 | **Package** | `package-ruan`, `package-dizi` — AnyKernel3 flashable zips |

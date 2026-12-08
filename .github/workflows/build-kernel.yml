@@ -1,26 +1,19 @@
-name: Build Clyra-Flip Kernel 6.6.192 (Per-Device Pipeline)
+name: Build Clyra-Flip Kernel 6.6.192 (Unified Pipeline)
 
-# Builds Android 17 (6.6.192) kernel zips for TWRP / OrangeFox
-# Manual workflow_dispatch only — no automatic CI runs on push.
+# Builds Android 17 (6.6.192) universal kernel zip for TWRP / OrangeFox.
+# Manual workflow_dispatch only.
 #
-# Credit-efficient structure: each device compiles ONCE.
-#   setup-environment (clang, cached)
-#     → ruan-build / dizi-build   (defconfig + Image + modules + dtbs in one job)
-#     → package-ruan / package-dizi
-#     → release-ruan / release-dizi   (independent: one failure does not block the other)
+# The RUAN and DIZI kernels are effectively identical (SM7435 "parrot"
+# platform, shared ruan.dtb; configs differ only by SIMTRAY y/m), so a single
+# Image and single zip serve both tablets. The installer auto-detects the
+# device for display/DTB naming; the Image is the same either way.
+#
+# Credit-efficient: ONE compile, ONE package, ONE release.
+#   setup-environment -> build -> package -> release
 
 on:
   workflow_dispatch:
     inputs:
-      device:
-        description: 'Device division to run (ruan, dizi, or all)'
-        required: false
-        default: 'all'
-        type: choice
-        options:
-          - 'all'
-          - 'ruan'
-          - 'dizi'
       upload_release:
         description: 'Publish zip to GitHub Release (auto version tag)'
         required: false
@@ -45,9 +38,6 @@ jobs:
 
   setup-environment:
     name: "Setup: Environment & Dependencies"
-    if: >-
-      github.event_name == 'workflow_dispatch' &&
-      (github.event.inputs.device == 'all' || github.event.inputs.device == 'ruan' || github.event.inputs.device == 'dizi')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -115,9 +105,7 @@ jobs:
             exit 1
           }
           echo "clang-dir=$CLANG_DIR" >> "$GITHUB_OUTPUT"
-          echo "=== Clang version ==="
           "$CLANG_DIR/bin/clang" --version
-          echo "=== ld.lld version ==="
           "$CLANG_DIR/bin/ld.lld" --version
 
       - name: Save Clang toolchain to cache
@@ -129,15 +117,12 @@ jobs:
           key: clyra-clang-v4
 
   # ============================================================================
-  # SECTION 2: RUAN DIVISION
+  # SECTION 2: UNIFIED BUILD (single compile for both tablets)
   # ============================================================================
 
-  ruan-build:
-    name: "RUAN: Build kernel + modules + DTBs"
+  build:
+    name: "Build: Unified kernel + modules + DTBs"
     needs: [setup-environment]
-    if: >-
-      github.event_name == 'workflow_dispatch' &&
-      (github.event.inputs.device == 'all' || github.event.inputs.device == 'ruan')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -150,7 +135,7 @@ jobs:
           path: /home/runner/clyra-tools/aosp-clang
           key: clyra-clang-v4
 
-      - name: Build ruan android17
+      - name: Build unified kernel (ruan config superset)
         run: |
           set -eo pipefail
           export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
@@ -159,241 +144,118 @@ jobs:
           export CROSS_COMPILE=aarch64-linux-gnu-
           export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
 
-          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+          make -C . O=out-unified.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
             gki_defconfig vendor/parrot_GKI.config vendor/ruan_GKI.config vendor/ruan_android17.config vendor/debugfs.config \
-            2>&1 | tee build-ruan.log
+            2>&1 | tee build.log
 
-          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+          make -C . O=out-unified.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            olddefconfig 2>&1 | tee -a build-ruan.log
+            olddefconfig 2>&1 | tee -a build.log
 
-          make -C . O=out-ruan66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+          make -C . O=out-unified.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
             KBUILD_LDFLAGS="--error-limit=0" \
-            -j"$(nproc)" Image modules dtbs 2>&1 | tee -a build-ruan.log || {
+            -j"$(nproc)" Image modules dtbs 2>&1 | tee -a build.log || {
             echo "=== BUILD ERROR TAIL ==="
-            tail -150 build-ruan.log
+            tail -150 build.log
             exit 1
           }
 
-      - name: Upload ruan build log
+      - name: Upload build log
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: ruan-build-log-${{ github.run_id }}
-          path: build-ruan.log
+          name: build-log-${{ github.run_id }}
+          path: build.log
           retention-days: 14
 
-      - name: Package ruan build output
+      - name: Package build output
         run: |
           set -euo pipefail
           mkdir -p build-out/arch/arm64/boot/dts/ruan build-out/arch/arm64/boot/dts/vendor/qcom build-out/include/config
-          cp out-ruan66.android17/arch/arm64/boot/Image build-out/arch/arm64/boot/
-          cp out-ruan66.android17/include/config/kernel.release build-out/include/config/
-          [ -d out-ruan66.android17/arch/arm64/boot/dts/ruan ] && \
-            find out-ruan66.android17/arch/arm64/boot/dts/ruan -name "*.dtb" -exec cp -f {} build-out/arch/arm64/boot/dts/ruan/ \;
-          [ -d out-ruan66.android17/arch/arm64/boot/dts/vendor/qcom ] && \
-            find out-ruan66.android17/arch/arm64/boot/dts/vendor/qcom -name "*.dtb" -exec cp -f {} build-out/arch/arm64/boot/dts/vendor/qcom/ \;
-          find out-ruan66.android17 -name "*.ko" -exec cp --parents {} build-out/ \;
+          cp out-unified.android17/arch/arm64/boot/Image build-out/arch/arm64/boot/
+          cp out-unified.android17/include/config/kernel.release build-out/include/config/
+          [ -d out-unified.android17/arch/arm64/boot/dts/ruan ] && \
+            find out-unified.android17/arch/arm64/boot/dts/ruan -name "*.dtb" -exec cp -f {} build-out/arch/arm64/boot/dts/ruan/ \;
+          [ -d out-unified.android17/arch/arm64/boot/dts/vendor/qcom ] && \
+            find out-unified.android17/arch/arm64/boot/dts/vendor/qcom -name "*.dtb" -exec cp -f {} build-out/arch/arm64/boot/dts/vendor/qcom/ \;
+          find out-unified.android17 -name "*.ko" -exec cp --parents {} build-out/ \;
           echo "Image: $(ls -lh build-out/arch/arm64/boot/Image | awk '{print $5}')"
           echo "DTBs:  $(find build-out -name '*.dtb' | wc -l)"
           echo "Modules: $(find build-out -name '*.ko' | wc -l)"
 
-      - name: Upload ruan build artifacts
+      - name: Upload build artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: ruan-build-out-${{ github.run_id }}
+          name: unified-build-out-${{ github.run_id }}
           path: build-out/
           if-no-files-found: error
           retention-days: 7
 
   # ============================================================================
-  # SECTION 3: DIZI DIVISION
+  # SECTION 3: PACKAGE (one universal zip)
   # ============================================================================
 
-  dizi-build:
-    name: "DIZI: Build kernel + modules + DTBs"
-    needs: [setup-environment]
-    if: >-
-      github.event_name == 'workflow_dispatch' &&
-      (github.event.inputs.device == 'all' || github.event.inputs.device == 'dizi')
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Restore Clang toolchain
-        uses: actions/cache/restore@v6
-        with:
-          path: /home/runner/clyra-tools/aosp-clang
-          key: clyra-clang-v4
-
-      - name: Build dizi android17
-        run: |
-          set -eo pipefail
-          export CLANG_DIR="$HOME/clyra-tools/aosp-clang"
-          [ -x "$CLANG_DIR/bin/clang" ] || { echo "ERROR: clang not found in cache"; exit 1; }
-          export PATH="$CLANG_DIR/bin:$PATH"
-          export CROSS_COMPILE=aarch64-linux-gnu-
-          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-
-          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            gki_defconfig vendor/parrot_GKI.config vendor/dizi_GKI.config vendor/dizi_android17.config vendor/debugfs.config \
-            2>&1 | tee build-dizi.log
-
-          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            olddefconfig 2>&1 | tee -a build-dizi.log
-
-          make -C . O=out-dizi66.android17 ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CROSS_COMPILE="$CROSS_COMPILE" CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            KBUILD_LDFLAGS="--error-limit=0" \
-            -j"$(nproc)" Image modules dtbs 2>&1 | tee -a build-dizi.log || {
-            echo "=== BUILD ERROR TAIL ==="
-            tail -150 build-dizi.log
-            exit 1
-          }
-
-      - name: Upload dizi build log
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: dizi-build-log-${{ github.run_id }}
-          path: build-dizi.log
-          retention-days: 14
-
-      - name: Package dizi build output
-        run: |
-          set -euo pipefail
-          mkdir -p build-out/arch/arm64/boot/dts/ruan build-out/arch/arm64/boot/dts/vendor/qcom build-out/include/config
-          cp out-dizi66.android17/arch/arm64/boot/Image build-out/arch/arm64/boot/
-          cp out-dizi66.android17/include/config/kernel.release build-out/include/config/
-          [ -d out-dizi66.android17/arch/arm64/boot/dts/ruan ] && \
-            find out-dizi66.android17/arch/arm64/boot/dts/ruan -name "*.dtb" -exec cp -f {} build-out/arch/arm64/boot/dts/ruan/ \;
-          [ -d out-dizi66.android17/arch/arm64/boot/dts/vendor/qcom ] && \
-            find out-dizi66.android17/arch/arm64/boot/dts/vendor/qcom -name "*.dtb" -exec cp -f {} build-out/arch/arm64/boot/dts/vendor/qcom/ \;
-          find out-dizi66.android17 -name "*.ko" -exec cp --parents {} build-out/ \;
-          echo "Image: $(ls -lh build-out/arch/arm64/boot/Image | awk '{print $5}')"
-          echo "DTBs:  $(find build-out -name '*.dtb' | wc -l)"
-          echo "Modules: $(find build-out -name '*.ko' | wc -l)"
-
-      - name: Upload dizi build artifacts
-        uses: actions/upload-artifact@v7
-        with:
-          name: dizi-build-out-${{ github.run_id }}
-          path: build-out/
-          if-no-files-found: error
-          retention-days: 7
-
-  # ============================================================================
-  # SECTION 4: PACKAGE JOBS
-  # ============================================================================
-
-  package-ruan:
-    name: "Package: RUAN flashable zip"
-    needs: [ruan-build]
-    if: >-
-      github.event_name == 'workflow_dispatch' &&
-      (github.event.inputs.device == 'all' || github.event.inputs.device == 'ruan')
+  package:
+    name: "Package: Universal flashable zip"
+    needs: [build]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Download ruan build artifacts
+      - name: Download build artifacts
         uses: actions/download-artifact@v8
         with:
-          name: ruan-build-out-${{ github.run_id }}
-          path: ruan-artifacts
+          name: unified-build-out-${{ github.run_id }}
+          path: artifacts
 
       - name: Prepare build root for packaging
         run: |
           set -euo pipefail
-          mkdir -p pkg-root/out-ruan66.android17
-          cp -a ruan-artifacts/. pkg-root/out-ruan66.android17/
+          # The same Image serves both tablets: stage it under both out dirs
+          # so package.sh builds one universal zip with both device names.
+          for dev in ruan dizi; do
+            mkdir -p "pkg-root/out-${dev}66.android17"
+            cp -a artifacts/. "pkg-root/out-${dev}66.android17/"
+          done
           echo "Build root contents (top level):"
           ls pkg-root/out-ruan66.android17
 
-      - name: Package RUAN flashable zip
+      - name: Package universal flashable zip
         run: |
           set -euo pipefail
           chmod +x flashable/package.sh
           ./flashable/package.sh pkg-root
 
-      - name: Upload RUAN zip artifact
+      - name: Upload zip artifact
         uses: actions/upload-artifact@v7
         with:
-          name: clyra-flip-kernel-ruan-zip-${{ github.run_id }}
+          name: clyra-flip-kernel-universal-zip-${{ github.run_id }}
           path: clyra-flip-kernel-*.zip
           if-no-files-found: error
           retention-days: 14
 
-  package-dizi:
-    name: "Package: DIZI flashable zip"
-    needs: [dizi-build]
-    if: >-
-      github.event_name == 'workflow_dispatch' &&
-      (github.event.inputs.device == 'all' || github.event.inputs.device == 'dizi')
+  # ============================================================================
+  # SECTION 4: RELEASE (one release, auto versioned)
+  # ============================================================================
+
+  release:
+    name: "Release: Universal Kernel Zip"
+    needs: [package]
+    if: github.event.inputs.upload_release == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Download dizi build artifacts
+      - name: Download package artifact
         uses: actions/download-artifact@v8
         with:
-          name: dizi-build-out-${{ github.run_id }}
-          path: dizi-artifacts
-
-      - name: Prepare build root for packaging
-        run: |
-          set -euo pipefail
-          mkdir -p pkg-root/out-dizi66.android17
-          cp -a dizi-artifacts/. pkg-root/out-dizi66.android17/
-          echo "Build root contents (top level):"
-          ls pkg-root/out-dizi66.android17
-
-      - name: Package DIZI flashable zip
-        run: |
-          set -euo pipefail
-          chmod +x flashable/package.sh
-          ./flashable/package.sh pkg-root
-
-      - name: Upload DIZI zip artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: clyra-flip-kernel-dizi-zip-${{ github.run_id }}
-          path: clyra-flip-kernel-*.zip
-          if-no-files-found: error
-          retention-days: 14
-
-  # ============================================================================
-  # SECTION 5: INDEPENDENT RELEASES
-  # ============================================================================
-  # Each device is released independently: a DIZI failure does not block RUAN.
-
-  release-ruan:
-    name: "Release: RUAN Kernel Zip"
-    needs: [package-ruan]
-    if: >-
-      github.event_name == 'workflow_dispatch' &&
-      (github.event.inputs.device == 'all' || github.event.inputs.device == 'ruan') &&
-      github.event.inputs.upload_release == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Download RUAN package artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: clyra-flip-kernel-ruan-zip-${{ github.run_id }}
+          name: clyra-flip-kernel-universal-zip-${{ github.run_id }}
           path: release-artifacts
 
       - name: Determine next release tag
@@ -452,145 +314,14 @@ jobs:
           TAG="${{ steps.version.outputs.tag }}"
           PREV_FILE="${{ steps.changelogs.outputs.prev_notes_file }}"
           cat << EOF > /tmp/release-notes.md
-          # Clyra-Flip Kernel $TAG — RUAN (Redmi Pad Pro 5G / POCO Pad 5G)
+          # Clyra-Flip Kernel $TAG (Universal Release - Android 17 / 6.6.192)
 
-          Flashable AnyKernel3 kernel zip for **Xiaomi Redmi Pad Pro 5G (ruan)** on Snapdragon 7s Gen 2 (SM7435).
-
-          ### Key Specifications & Features
-          - **Kernel Version**: Linux 6.6.192-Cyla-Flip (Long Term Support)
-          - **Android Target**: Android 17 (GKI 4.0) only
-          - **Device**: RUAN (Redmi Pad Pro 5G / POCO Pad 5G)
-          - **Root Management**: KernelSU Next and KowSU
-          - **Isolation**: susfs virtual filesystem
-          - **SELinux**: Strict Enforcing mode
-          - **Compiler**: AOSP Clang r614150 (Android 17) with ThinLTO
-          - **Boot Fix**: Grey screen at Mi logo resolved
-          - **Recovery**: OrangeFox ramdisk patched in place (5.10 modules removed, 6.6 kernel)
-
-          ### Included Deliverables
-          - Image.ruan.android17
-          - DTBs for RUAN
-          - Kernel modules
-
-          ### How to Flash
-          1. Download the zip from Releases
-          2. Boot to TWRP / OrangeFox recovery
-          3. Install -> Flash Zip -> Swipe
-          4. Verify the kernel, then reboot to System
-
-          $(cat "$PREV_FILE")
-          EOF
-
-      - name: Publish RUAN to GitHub Release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          which gh || { echo "ERROR: gh CLI not found"; exit 1; }
-          TAG="${{ steps.version.outputs.tag }}"
-          ZIP_FILE=$(find release-artifacts -name "*.zip" -type f | sort | head -1)
-          if [ -z "$ZIP_FILE" ]; then
-            echo "ERROR: No RUAN zip file found"
-            exit 1
-          fi
-          echo "Publishing RUAN zip: $ZIP_FILE"
-          echo "Target release tag: $TAG"
-
-          if gh release view "$TAG" --json tagName --jq '.tagName' 2>/dev/null | grep -qx "$TAG"; then
-            echo "Release $TAG exists, updating assets and notes..."
-            gh release upload "$TAG" "$ZIP_FILE" --clobber
-            gh release edit "$TAG" --notes-file /tmp/release-notes.md
-          else
-            echo "Creating GitHub Release $TAG..."
-            gh release create "$TAG" "$ZIP_FILE" \
-              --title "Clyra-Flip Kernel $TAG — RUAN (Android 17 / 6.6.192)" \
-              --notes-file /tmp/release-notes.md
-          fi
-          echo "RUAN release asset upload complete!"
-
-  release-dizi:
-    name: "Release: DIZI Kernel Zip"
-    needs: [package-dizi]
-    if: >-
-      github.event_name == 'workflow_dispatch' &&
-      (github.event.inputs.device == 'all' || github.event.inputs.device == 'dizi') &&
-      github.event.inputs.upload_release == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Download DIZI package artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: clyra-flip-kernel-dizi-zip-${{ github.run_id }}
-          path: release-artifacts
-
-      - name: Determine next release tag
-        id: version
-        run: |
-          set -euo pipefail
-          which gh || { echo "ERROR: gh CLI not found"; exit 1; }
-          LATEST=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq '.[].tag_name' 2>/dev/null \
-            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)
-          if [ -z "$LATEST" ]; then
-            NEXT="v1.0.1"
-          else
-            MAJOR=$(echo "$LATEST" | sed 's/^v//' | cut -d. -f1)
-            MINOR=$(echo "$LATEST" | cut -d. -f2)
-            PATCH=$(echo "$LATEST" | cut -d. -f3)
-            PATCH=$((PATCH + 1))
-            NEXT="v${MAJOR}.${MINOR}.${PATCH}"
-          fi
-          echo "Latest release tag: ${LATEST:-none}"
-          echo "Next release tag: $NEXT"
-          echo "tag=$NEXT" >> $GITHUB_OUTPUT
-
-      - name: Gather previous release changelogs
-        id: changelogs
-        run: |
-          set -euo pipefail
-          which gh || { echo "ERROR: gh CLI not found"; exit 1; }
-          TAG="${{ steps.version.outputs.tag }}"
-          PREV_TAGS=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq 'sort_by(.created_at) | reverse | .[].tag_name' 2>/dev/null \
-            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | grep -vx "$TAG" || true)
-          {
-            echo
-            echo "## Previous Builds"
-            if [ -n "$PREV_TAGS" ]; then
-              while IFS= read -r tag; do
-                [ -z "$tag" ] && continue
-                echo
-                echo "### $tag"
-                NOTES=$(gh release view "$tag" --json body --jq '.body' 2>/dev/null || true)
-                if [ -n "$NOTES" ] && [ "$NOTES" != "null" ]; then
-                  echo "$NOTES"
-                else
-                  echo "_(no release notes)_"
-                fi
-              done <<< "$PREV_TAGS"
-            else
-              echo
-              echo "_(no previous builds)_"
-            fi
-          } > /tmp/prev-changelogs.md
-          echo "prev_notes_file=/tmp/prev-changelogs.md" >> $GITHUB_OUTPUT
-
-      - name: Prepare release notes
-        run: |
-          set -euo pipefail
-          TAG="${{ steps.version.outputs.tag }}"
-          PREV_FILE="${{ steps.changelogs.outputs.prev_notes_file }}"
-          cat << EOF > /tmp/release-notes.md
-          # Clyra-Flip Kernel $TAG — DIZI (Redmi Pad Pro WiFi / POCO Pad WiFi)
-
-          Flashable AnyKernel3 kernel zip for **Xiaomi Redmi Pad Pro WiFi / POCO Pad WiFi (dizi)** on Snapdragon 7s Gen 2 (SM7435).
+          Universal flashable AnyKernel3 kernel for **Xiaomi Redmi Pad Pro 5G (ruan)** and **Redmi Pad Pro WiFi / POCO Pad WiFi (dizi)** on Snapdragon 7s Gen 2 (SM7435).
 
           ### Key Specifications & Features
           - **Kernel Version**: Linux 6.6.192-Clyra-Flip (Long Term Support)
           - **Android Target**: Android 17 (GKI 4.0) only
-          - **Device**: DIZI (Redmi Pad Pro WiFi / POCO Pad WiFi)
+          - **Devices**: RUAN (5G) and DIZI (WiFi) - one unified Image
           - **Root Management**: KernelSU Next and KowSU
           - **Isolation**: susfs virtual filesystem
           - **SELinux**: Strict Enforcing mode
@@ -599,20 +330,21 @@ jobs:
           - **Recovery**: OrangeFox ramdisk patched in place (5.10 modules removed, 6.6 kernel)
 
           ### Included Deliverables
-          - Image.dizi.android17
-          - DTBs for DIZI
+          - Image.ruan.android17 / Image.dizi.android17 (same unified Image)
+          - DTBs
           - Kernel modules
 
           ### How to Flash
           1. Download the zip from Releases
           2. Boot to TWRP / OrangeFox recovery
           3. Install -> Flash Zip -> Swipe
-          4. Verify the kernel, then reboot to System
+          4. The installer clears cache/dalvik and reboots to recovery
+          5. Verify the kernel, then reboot to System
 
           $(cat "$PREV_FILE")
           EOF
 
-      - name: Publish DIZI to GitHub Release
+      - name: Publish to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -621,10 +353,10 @@ jobs:
           TAG="${{ steps.version.outputs.tag }}"
           ZIP_FILE=$(find release-artifacts -name "*.zip" -type f | sort | head -1)
           if [ -z "$ZIP_FILE" ]; then
-            echo "ERROR: No DIZI zip file found"
+            echo "ERROR: No zip file found"
             exit 1
           fi
-          echo "Publishing DIZI zip: $ZIP_FILE"
+          echo "Publishing zip: $ZIP_FILE"
           echo "Target release tag: $TAG"
 
           if gh release view "$TAG" --json tagName --jq '.tagName' 2>/dev/null | grep -qx "$TAG"; then
@@ -634,7 +366,7 @@ jobs:
           else
             echo "Creating GitHub Release $TAG..."
             gh release create "$TAG" "$ZIP_FILE" \
-              --title "Clyra-Flip Kernel $TAG — DIZI (Android 17 / 6.6.192)" \
+              --title "Clyra-Flip Kernel $TAG (Universal - Android 17 / 6.6.192)" \
               --notes-file /tmp/release-notes.md
           fi
-          echo "DIZI release asset upload complete!"
+          echo "Release asset upload complete!"
