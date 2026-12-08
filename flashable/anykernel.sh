@@ -242,9 +242,8 @@ ui_print "     video=msm_drm:fbcon, earlycon)"
 ui_print "  SELinux: Strict Enforcing"
 ui_print "========================================================"
 
-# --- Post-install: clear cache/dalvik and reboot to recovery ---------------
-# Reboots to recovery (not system) so the user can verify the kernel was
-# flashed correctly before booting Android - prevents bootloop traps.
+# --- Post-install: Speed-Up cleanup and reboot to system -------------------
+# Applies the Speed-Up module (cache/dalvik cleanup) and reboots to system.
 # Set CLYRA_NO_AUTO_REBOOT=1 to skip the automatic reboot.
 if [ "${CLYRA_NO_AUTO_REBOOT:-0}" != "1" ]; then
   ui_print " "
@@ -279,17 +278,16 @@ if [ "${CLYRA_NO_AUTO_REBOOT:-0}" != "1" ]; then
 
 
   ui_print " "
-  ui_print "Rebooting to recovery to verify the flashed kernel..."
-  ui_print "After checking, reboot to system manually."
+  ui_print "Rebooting to system..."
   ui_print " "
   sync
   # 5 second countdown before the reboot
   for i in 5 4 3 2 1; do
-    ui_print "  Rebooting to recovery in $i..."
+    ui_print "  Rebooting to system in $i..."
     sleep 1
   done
   sync
-  reboot recovery
+  reboot
 else
   ui_print "Reboot to system."
 fi

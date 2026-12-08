@@ -73,13 +73,13 @@ Clyra-Flip uses AnyKernel3 to patch the kernel image directly into your active b
 1. Download the Clyra-Flip zip for your device from [Releases](https://github.com/isiddharthsarkar/Clyra-Flip/releases/tag/v1.0.1).
 2. Boot your tablet into custom recovery (**TWRP** or **OrangeFox**).
 3. Select **Install** -> Choose the `.zip` file -> **Swipe to Flash**.
-4. The installer clears cache/dalvik cache and **reboots to recovery** automatically (5-second countdown).
-5. In the rebooted recovery a recheck runs automatically and writes `/metadata/clyra/recheck.log` (kernel version, remaining 5.10 modules, init file, screen resolution). Verify it (should show `6.6.192-Clyra-Flip`, 0 modules), then **reboot to system manually**.
+4. The installer runs the Speed-Up cleanup (cache/dalvik) and **reboots to system** automatically (5-second countdown).
+5. After boot, verify in **Settings -> About tablet -> Kernel version** that `6.6.192-Clyra-Flip` is reported.
 
 > **Note**: AnyKernel3 auto-detects your device model (`ruan` vs `dizi`) automatically. No manual choices are required.
 >
-> **Bootloop Protection**: After flashing, the device reboots to recovery instead of system, so you can verify the kernel was flashed correctly before booting Android. If something went wrong, you stay in recovery instead of being trapped in a bootloop.
-> Set `CLYRA_NO_AUTO_REBOOT=1` before flashing to skip the automatic reboot-to-recovery.
+> **Auto reboot**: After flashing, the device reboots to system (5-second countdown).
+> Set `CLYRA_NO_AUTO_REBOOT=1` before flashing to skip the automatic reboot.
 >
 > **Speed-Up cleanup**: The installer clears dalvik/code/package/resource caches, Xiaomi debug dirs and empty media dirs, and trims old call/SMS/MIUI backups to the 3 newest (integrated from the Speed-Up module by Siddharth_Sarkar). Set `CLYRA_TRIM_BACKUPS=0` before flashing to keep all backups.
 >
