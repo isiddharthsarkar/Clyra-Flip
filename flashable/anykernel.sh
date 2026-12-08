@@ -170,20 +170,25 @@ cp -f "$AKHOME/Image" "$AKHOME/clyra_kernel"
 # recovery already runs a Clyra-Flip kernel and its ramdisk is already fixed,
 # nothing is done. Runs inside a subshell, so ANY failure here - including
 # "image larger than target partition" - can never abort the kernel install.
-REC_PART=""
+# Patch every recovery partition present (both slots): the active slot can
+# change after a failed boot, so fixing only one may never be seen.
+REC_PARTS=""
 for name in "recovery$slot" "recovery" recovery_a recovery_b; do
   for bn in /dev/block/bootdevice/by-name /dev/block/by-name; do
     if [ -e "$bn/$name" ]; then
-      REC_PART="$bn/$name"
-      break 2
+      case " $REC_PARTS " in
+        *" $bn/$name "*) : ;;
+        *) REC_PARTS="$REC_PARTS $bn/$name" ;;
+      esac
     fi
   done
 done
 
-if [ -z "$REC_PART" ]; then
+if [ -z "$REC_PARTS" ]; then
   ui_print " "
   ui_print "Recovery partition not found - skipping recovery patch."
 else
+for REC_PART in $REC_PARTS; do
   ui_print " "
   ui_print "Checking recovery partition: $REC_PART"
   (
@@ -271,8 +276,9 @@ else
     flash_boot
     touch /tmp/clyra-recovery-patched
     ui_print "Recovery updated."
-  ) || ui_print "WARNING: recovery patch skipped (image would not fit or repack failed)."
+  ) || ui_print "WARNING: recovery patch skipped on $REC_PART (image would not fit or repack failed)."
   ui_print "         boot/vendor_boot kernel install is unaffected."
+done
 fi
 ## end recovery patch
 
