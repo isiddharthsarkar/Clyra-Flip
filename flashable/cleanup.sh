@@ -35,10 +35,14 @@ find /data -type d \( -name 'resource-cache' -o -name 'package_cache' \
     -o -name 'gallery_disk_cache' \) -exec rm -rf {} + 2>/dev/null || true
 
 # --- Xiaomi / system debug leftovers on internal storage ---------------------
-find /data/media/0 /data/media/10 \( -name "com.xiaomi.bluetooth" -o -name "debug_log" \
-    -o -name "BugReportCache" -o -name ".deleteRecord" -o -name ".UTSystemConfig" \
-    -o -name ".xlDownload" -o -name ".thumbnails" \) -type d -exec rm -rf {} + 2>/dev/null || true
-find /data/media/0 /data/media/10 -type d -empty -delete 2>/dev/null || true
+# (explicit paths: brace expansion is a bashism, recovery may run mksh/ash)
+for m in /data/media/0 /data/media/10; do
+    [ -d "$m" ] || continue
+    find "$m" \( -name "com.xiaomi.bluetooth" -o -name "debug_log" \
+        -o -name "BugReportCache" -o -name ".deleteRecord" -o -name ".UTSystemConfig" \
+        -o -name ".xlDownload" -o -name ".thumbnails" \) -type d -exec rm -rf {} + 2>/dev/null || true
+    find "$m" -type d -empty -delete 2>/dev/null || true
+done
 
 # --- Trim old backups (as in the original Speed-Up module) -------------------
 # Keeps only the 3 most recent call/SMS/MIUI backup sets.

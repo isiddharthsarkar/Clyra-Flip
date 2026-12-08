@@ -289,6 +289,7 @@ flash_boot;
 # Stage the verified boot image for the post-reboot recheck (only when the
 # recovery was patched and a reboot will follow)
 if [ -f /tmp/clyra-recovery-patched ] && [ -f "$AKHOME/boot-new.img" ]; then
+  mount /metadata 2>/dev/null || true
   mkdir -p /metadata/clyra 2>/dev/null && cp -f "$AKHOME/boot-new.img" /metadata/clyra/boot.img 2>/dev/null || true
 fi
 
@@ -352,6 +353,7 @@ if [ -e "$byname/vendor_boot$slot" ]; then
   flash_boot;
 
   if [ -f /tmp/clyra-recovery-patched ] && [ -f "$AKHOME/boot-new.img" ]; then
+    mount /metadata 2>/dev/null || true
     mkdir -p /metadata/clyra 2>/dev/null && cp -f "$AKHOME/boot-new.img" /metadata/clyra/vendor_boot.img 2>/dev/null || true
   fi
 fi
@@ -406,6 +408,7 @@ if [ "${CLYRA_NO_AUTO_REBOOT:-0}" != "1" ]; then
 
   # --- Stage the post-reboot recheck script (runs in the new recovery) -----
   if [ -f /tmp/clyra-recovery-patched ]; then
+    mount /metadata 2>/dev/null || true
     mkdir -p /metadata/clyra 2>/dev/null || true
     BOOT_PART="$byname/boot$slot"
     VB_PART="$byname/vendor_boot$slot"
@@ -434,8 +437,12 @@ if [ "${CLYRA_NO_AUTO_REBOOT:-0}" != "1" ]; then
       echo 'echo "=== recheck done ==="'
       echo 'rm -f /metadata/clyra/recheck.sh'
     } > /metadata/clyra/recheck.sh 2>/dev/null || true
-    chmod 0755 /metadata/clyra/recheck.sh 2>/dev/null || true
-    ui_print "Post-reboot recheck staged: /metadata/clyra/recheck.log"
+    if [ -f /metadata/clyra/recheck.sh ]; then
+      chmod 0755 /metadata/clyra/recheck.sh 2>/dev/null || true
+      ui_print "Post-reboot recheck staged: /metadata/clyra/recheck.log"
+    else
+      ui_print "NOTE: recheck not staged (/metadata unavailable) - recovery still reboots."
+    fi
   fi
 
   ui_print " "
