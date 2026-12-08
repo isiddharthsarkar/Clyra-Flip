@@ -165,73 +165,6 @@ PATCH_VBMETA_FLAG=auto;
 # Keep the selected 6.6 kernel: later stages remove Image from AKHOME
 cp -f "$AKHOME/Image" "$AKHOME/clyra_kernel"
 
-
-# GKI: only the kernel in boot is replaced. The vendor modules, dtb and
-# ramdisks of the ROM stay as they are.
-split_boot;
-flash_boot;
-
-# --- Post-install verification: confirm Clyra-Flip 6.6.192, not caramel ---
-ui_print " "
-ui_print "Verifying installed kernel is Clyra-Flip 6.6.192 (not caramel 5.10)..."
-INSTALLED_CHECK=""
-if command -v strings >/dev/null 2>&1; then
-  INSTALLED_CHECK=$(strings "$BLOCK" 2>/dev/null | grep -m1 "Clyra-Flip" || true)
-else
-  INSTALLED_CHECK=$(grep -ao "Clyra-Flip" "$BLOCK" 2>/dev/null | head -n1 || true)
-fi
-if [ -n "$INSTALLED_CHECK" ]; then
-  ui_print "OK: Clyra-Flip 6.6.192 kernel confirmed installed on boot$slot"
-else
-  ui_print " "
-  ui_print "--------------------------------------------------------"
-  ui_print "WARNING: Installed kernel does not contain Clyra-Flip string!"
-  ui_print "The device may boot with caramel 5.10 instead of Clyra-Flip 6.6.192."
-  ui_print "Please ensure you are flashing the correct Clyra-Flip zip."
-  ui_print "--------------------------------------------------------"
-fi
-## end boot install
-
-
-## vendor_boot files attributes
-vendor_boot_attributes() {
-set_perm_recursive 0 0 755 644 $RAMDISK/*;
-set_perm_recursive 0 0 750 750 $RAMDISK/init* $RAMDISK/sbin;
-} # end attributes
-
-# vendor_boot install: patch vendor_cmdline with module.ignore_loads=1 so
-# older 5.10 / Android 12.1 vendor_dlkm module loading does not block init,
-# and apply custom DTB if provided in zip.
-if [ -e "$byname/vendor_boot$slot" ]; then
-  rm -rf "$AKHOME/Image" "$AKHOME/Image."* "$AKHOME/dtb"
-  if [ -f "$AKHOME/dtbs/${DEVICE}.${ANDROID_VER}.dtb" ]; then
-    cp "$AKHOME/dtbs/${DEVICE}.${ANDROID_VER}.dtb" "$AKHOME/dtb"
-    ui_print "Staging DTB for vendor_boot: dtbs/${DEVICE}.${ANDROID_VER}.dtb"
-  elif [ -f "$AKHOME/dtbs/${DEVICE}.dtb" ]; then
-    cp "$AKHOME/dtbs/${DEVICE}.dtb" "$AKHOME/dtb"
-    ui_print "Staging DTB for vendor_boot: dtbs/${DEVICE}.dtb"
-  else
-    ui_print "Keeping stock ROM DTB in vendor_boot"
-  fi
-  BLOCK=$byname/vendor_boot$slot;
-  IS_SLOT_DEVICE=0;
-  RAMDISK_COMPRESSION=auto;
-  PATCH_VBMETA_FLAG=auto;
-
-  reset_ak;
-  split_boot;
-  ui_print "Patching vendor_boot cmdline for Android 12.1 / 5.10 vendor compatibility..."
-  patch_cmdline "module.ignore_loads" "module.ignore_loads=1"
-  # Add early framebuffer bootlogo fix parameters to vendor_boot cmdline
-  patch_cmdline "drm.debug" "drm.debug=0x1f"
-  patch_cmdline "msm_drm.fbdev_con" "msm_drm.fbdev_con=1"
-  patch_cmdline "drm_kms_helper.fbdev_emulation" "drm_kms_helper.fbdev_emulation=1"
-  patch_cmdline "video" "video=msm_drm:fbcon"
-  patch_cmdline "earlycon" "earlycon"
-  flash_boot;
-fi
-## end vendor_boot install
-
 # --- Patch existing recovery partition: 6.6 kernel + ramdisk (best effort) ---
 # Checks first what actually needs fixing and only patches that. If the
 # recovery already runs a Clyra-Flip kernel and its ramdisk is already fixed,
@@ -331,6 +264,77 @@ else
   ui_print "         boot/vendor_boot kernel install is unaffected."
 fi
 ## end recovery patch
+
+
+
+# GKI: only the kernel in boot is replaced. The vendor modules, dtb and
+# ramdisks of the ROM stay as they are.
+# reset_ak: discard leftovers from the recovery patch (split_img,
+# boot-new.img, ramdisk-new.cpio) so the boot flash starts clean.
+reset_ak;
+split_boot;
+flash_boot;
+
+# --- Post-install verification: confirm Clyra-Flip 6.6.192, not caramel ---
+ui_print " "
+ui_print "Verifying installed kernel is Clyra-Flip 6.6.192 (not caramel 5.10)..."
+INSTALLED_CHECK=""
+if command -v strings >/dev/null 2>&1; then
+  INSTALLED_CHECK=$(strings "$BLOCK" 2>/dev/null | grep -m1 "Clyra-Flip" || true)
+else
+  INSTALLED_CHECK=$(grep -ao "Clyra-Flip" "$BLOCK" 2>/dev/null | head -n1 || true)
+fi
+if [ -n "$INSTALLED_CHECK" ]; then
+  ui_print "OK: Clyra-Flip 6.6.192 kernel confirmed installed on boot$slot"
+else
+  ui_print " "
+  ui_print "--------------------------------------------------------"
+  ui_print "WARNING: Installed kernel does not contain Clyra-Flip string!"
+  ui_print "The device may boot with caramel 5.10 instead of Clyra-Flip 6.6.192."
+  ui_print "Please ensure you are flashing the correct Clyra-Flip zip."
+  ui_print "--------------------------------------------------------"
+fi
+## end boot install
+
+
+## vendor_boot files attributes
+vendor_boot_attributes() {
+set_perm_recursive 0 0 755 644 $RAMDISK/*;
+set_perm_recursive 0 0 750 750 $RAMDISK/init* $RAMDISK/sbin;
+} # end attributes
+
+# vendor_boot install: patch vendor_cmdline with module.ignore_loads=1 so
+# older 5.10 / Android 12.1 vendor_dlkm module loading does not block init,
+# and apply custom DTB if provided in zip.
+if [ -e "$byname/vendor_boot$slot" ]; then
+  rm -rf "$AKHOME/Image" "$AKHOME/Image."* "$AKHOME/dtb"
+  if [ -f "$AKHOME/dtbs/${DEVICE}.${ANDROID_VER}.dtb" ]; then
+    cp "$AKHOME/dtbs/${DEVICE}.${ANDROID_VER}.dtb" "$AKHOME/dtb"
+    ui_print "Staging DTB for vendor_boot: dtbs/${DEVICE}.${ANDROID_VER}.dtb"
+  elif [ -f "$AKHOME/dtbs/${DEVICE}.dtb" ]; then
+    cp "$AKHOME/dtbs/${DEVICE}.dtb" "$AKHOME/dtb"
+    ui_print "Staging DTB for vendor_boot: dtbs/${DEVICE}.dtb"
+  else
+    ui_print "Keeping stock ROM DTB in vendor_boot"
+  fi
+  BLOCK=$byname/vendor_boot$slot;
+  IS_SLOT_DEVICE=0;
+  RAMDISK_COMPRESSION=auto;
+  PATCH_VBMETA_FLAG=auto;
+
+  reset_ak;
+  split_boot;
+  ui_print "Patching vendor_boot cmdline for Android 12.1 / 5.10 vendor compatibility..."
+  patch_cmdline "module.ignore_loads" "module.ignore_loads=1"
+  # Add early framebuffer bootlogo fix parameters to vendor_boot cmdline
+  patch_cmdline "drm.debug" "drm.debug=0x1f"
+  patch_cmdline "msm_drm.fbdev_con" "msm_drm.fbdev_con=1"
+  patch_cmdline "drm_kms_helper.fbdev_emulation" "drm_kms_helper.fbdev_emulation=1"
+  patch_cmdline "video" "video=msm_drm:fbcon"
+  patch_cmdline "earlycon" "earlycon"
+  flash_boot;
+fi
+## end vendor_boot install
 
 ui_print " "
 ui_print "========================================================"
