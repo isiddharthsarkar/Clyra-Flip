@@ -2,7 +2,7 @@
 # Clyra-Flip AnyKernel3 flashable zip packager for TWRP / OrangeFox
 # Packages ruan and/or dizi kernels for Android 17 (6.6.192) into a zip.
 # Auto-detects device at flash time.
-# Recovery partition is patched in place at flash time by anykernel.sh.
+# The recovery partition is NOT touched (recovery lives in Orangefox-Ruan-Dizi).
 #
 # Usage: ./package.sh [build-root]
 #
@@ -42,8 +42,7 @@ echo "Build root:     $BUILD_ROOT"
 echo "Kernel rel:     $REL"
 echo "Android:        android17 (6.6.192 only)"
 
-# Recovery is patched in place at flash time (no recovery.img needed)
-echo "Recovery:       patched in place at flash time (kernel + ramdisk fixes)"
+echo "Recovery:       not modified (see Orangefox-Ruan-Dizi)"
 echo ""
 
 # Clean and prepare staging directory
@@ -157,7 +156,7 @@ fi
 echo ""
 echo "Images packaged: $TOTAL_IMAGES"
 echo "DTBs packaged:   $DTB_COUNT"
-echo "Recovery:        patched in place by anykernel.sh"
+echo "Recovery:        not modified"
 
 # Clean up empty module or placeholder directories
 rm -f "$ZIP_DIR/ramdisk/placeholder" "$ZIP_DIR/patch/placeholder" "$ZIP_DIR/modules/system/lib/modules/placeholder"
