@@ -356,6 +356,19 @@ jobs:
             echo "ERROR: No zip file found"
             exit 1
           fi
+          # Insert the release version before the build date:
+          # Clyra-Flip-Kernel-6.6.192-RUAN-DIZI-20261208.zip
+          #   -> Clyra-Flip-Kernel-6.6.192-RUAN-DIZI-v1.0.2-20261208.zip
+          ZIP_DIRNAME=$(dirname "$ZIP_FILE")
+          ZIP_BASE=$(basename "$ZIP_FILE" .zip)
+          DATE_PART=$(echo "$ZIP_BASE" | grep -oE '[0-9]{8}$' || true)
+          if [ -n "$DATE_PART" ]; then
+            ZIP_NEW="$ZIP_DIRNAME/${ZIP_BASE%-$DATE_PART}-${TAG}-${DATE_PART}.zip"
+          else
+            ZIP_NEW="$ZIP_DIRNAME/${ZIP_BASE}-${TAG}.zip"
+          fi
+          mv -f "$ZIP_FILE" "$ZIP_NEW"
+          ZIP_FILE="$ZIP_NEW"
           echo "Publishing zip: $ZIP_FILE"
           echo "Target release tag: $TAG"
 
