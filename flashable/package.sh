@@ -171,21 +171,23 @@ if [ -d "$ZIP_DIR/modules/vendor/lib/modules" ]; then
   fi
 fi
 
-# Determine package tag
-TAG="universal"
-if [ "$TOTAL_IMAGES" -eq 1 ]; then
-  for dev in $DEVICES; do
-    for ver in $ANDROID_VERS; do
-      if [ -f "$ZIP_DIR/Image.${dev}.${ver}" ]; then
-        TAG="${dev}-${ver}"
-        break 2
-      fi
-    done
+# Zip name: Clyra-Flip-Kernel-<6.6.xx>-<DEVICES>-<YYYYMMDD>.zip
+# - kernel version only (no git commit / localversion)
+# - devices present in the zip (e.g. RUAN-DIZI)
+# - build date only (no time)
+KVER=$(echo "$REL" | grep -oE '^[0-9]+\.[0-9]+\.[0-9]+' || true)
+[ -n "$KVER" ] || KVER="$REL"
+BUILD_DATE=$(date +%Y%m%d)
+DEVS=""
+for dev in $DEVICES; do
+  for ver in $ANDROID_VERS; do
+    if [ -f "$ZIP_DIR/Image.${dev}.${ver}" ]; then
+      DEVS="${DEVS:+$DEVS-}$(echo "$dev" | tr '[:lower:]' '[:upper:]')"
+    fi
   done
-fi
-
-TIMESTAMP=$(date +%Y%m%d-%H%M)
-ZIP_NAME="clyra-flip-kernel-${TAG}-$(echo "$REL" | tr '/' '-')-${TIMESTAMP}.zip"
+done
+[ -n "$DEVS" ] || DEVS="UNIVERSAL"
+ZIP_NAME="Clyra-Flip-Kernel-${KVER}-${DEVS}-${BUILD_DATE}.zip"
 ZIP_PATH="$K/$ZIP_NAME"
 
 cd "$ZIP_DIR"

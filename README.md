@@ -48,7 +48,7 @@ Clyra-Flip supports **only** these two device codename variants. No other Xiaomi
 
 | Build | File | Devices | Android | Kernel |
 | :--- | :--- | :--- | :--- | :--- |
-| **UNIVERSAL** | `clyra-flip-kernel-universal-android17-6.6.192-Clyra-Flip-*.zip` | Redmi Pad Pro 5G / POCO Pad 5G (`ruan`) **and** Redmi Pad Pro WiFi / POCO Pad WiFi (`dizi`) | Android 17 | 6.6.192-Clyra-Flip |
+| **UNIVERSAL** | `Clyra-Flip-Kernel-6.6.192-RUAN-DIZI-<YYYYMMDD>.zip` | Redmi Pad Pro 5G / POCO Pad 5G (`ruan`) **and** Redmi Pad Pro WiFi / POCO Pad WiFi (`dizi`) | Android 17 | 6.6.192-Clyra-Flip |
 
 Download the latest release from [GitHub Releases](https://github.com/isiddharthsarkar/Clyra-Flip/releases) — the release page includes the full changelog.
 

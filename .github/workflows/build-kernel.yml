@@ -234,7 +234,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: clyra-flip-kernel-universal-zip-${{ github.run_id }}
-          path: clyra-flip-kernel-*.zip
+          path: Clyra-Flip-Kernel-*.zip
           if-no-files-found: error
           retention-days: 14
 
