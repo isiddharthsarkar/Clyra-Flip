@@ -233,10 +233,10 @@ fi
 ## end vendor_boot install
 
 # --- Patch existing recovery partition: 6.6 kernel + ramdisk (best effort) ---
-# Swaps the recovery's kernel for the 6.6 Clyra-Flip Image and patches its
-# ramdisk (disable 5.10 modules, add clyra-flip init). Runs inside a
-# subshell, so ANY failure here - including "image larger than target
-# partition" - can never abort the kernel install.
+# Checks first what actually needs fixing and only patches that. If the
+# recovery already runs a Clyra-Flip kernel and its ramdisk is already fixed,
+# nothing is done. Runs inside a subshell, so ANY failure here - including
+# "image larger than target partition" - can never abort the kernel install.
 REC_PART=""
 for name in "recovery$slot" "recovery" recovery_a recovery_b; do
   for bn in /dev/block/bootdevice/by-name /dev/block/by-name; do
@@ -252,7 +252,7 @@ if [ -z "$REC_PART" ]; then
   ui_print "Recovery partition not found - skipping recovery patch."
 else
   ui_print " "
-  ui_print "Patching recovery (kernel + ramdisk, best effort): $REC_PART"
+  ui_print "Checking recovery partition: $REC_PART"
   (
     BLOCK=$REC_PART
     IS_SLOT_DEVICE=0
@@ -263,59 +263,70 @@ else
     split_boot
     unpack_ramdisk
 
-    # Swap in the 6.6 Clyra-Flip kernel. With ThinLTO the Image is small
-    # enough to fit in the recovery partition alongside the ramdisk.
-    # If it still does not fit, flash_boot aborts inside this subshell
-    # and recovery stays untouched.
-    if [ -f "$AKHOME/clyra_kernel" ]; then
+    # --- What needs fixing? ---
+    KERN_NEEDS=0
+    strings "$SPLITIMG/kernel" 2>/dev/null | grep -qm1 "Clyra-Flip" || KERN_NEEDS=1
+
+    RD_NEEDS=0
+    # incompatible 5.10 modules still present?
+    if [ -d "$RAMDISK/vendor/lib/modules/1.1" ] && \
+       find "$RAMDISK/vendor/lib/modules/1.1" -name "*.ko" 2>/dev/null | grep -q .; then
+      RD_NEEDS=1
+    fi
+    # clyra-flip init missing?
+    [ -f "$RAMDISK/init.recovery.clyra-flip.rc" ] || RD_NEEDS=1
+    # screen not set to the tablet resolution?
+    if [ -f "$RAMDISK/twres/ui.xml" ] && ! grep -q 'width="2560"' "$RAMDISK/twres/ui.xml"; then
+      RD_NEEDS=1
+    fi
+    # device naming still dizi?
+    grep -qE '^ro\.product\.[a-z_]*\.device=dizi$' "$RAMDISK/default.prop" "$RAMDISK/prop.default" 2>/dev/null && RD_NEEDS=1
+
+    if [ "$KERN_NEEDS" = 0 ] && [ "$RD_NEEDS" = 0 ]; then
+      ui_print "Recovery already fixed (Clyra-Flip kernel + patched ramdisk) - nothing to do."
+      exit 0
+    fi
+
+    # --- Kernel: swap in the 6.6 Clyra-Flip Image (only if not already) ---
+    if [ "$KERN_NEEDS" = 1 ] && [ -f "$AKHOME/clyra_kernel" ]; then
       cp -f "$AKHOME/clyra_kernel" "$AKHOME/Image"
       ui_print "Kernel staged for recovery: Clyra-Flip 6.6.192"
     fi
 
-    # Remove the incompatible 5.10 vendor modules: they can never load on the
-    # 6.6 kernel (module.ignore_loads=1, KMI mismatch) and take ~90MB of the
-    # ramdisk. Deleting them is what makes the 6.6 kernel fit in the 100MB
-    # recovery partition.
-    if [ -d "$RAMDISK/vendor/lib/modules/1.1" ]; then
+    # --- Ramdisk fixes (each only when needed) ---
+    if [ -d "$RAMDISK/vendor/lib/modules/1.1" ] && \
+       find "$RAMDISK/vendor/lib/modules/1.1" -name "*.ko" 2>/dev/null | grep -q .; then
       rm -rf "$RAMDISK/vendor/lib/modules/1.1"
       mkdir -p "$RAMDISK/vendor/lib/modules/1.1"
       echo "# Modules disabled for Clyra-Flip 6.6 kernel" \
         > "$RAMDISK/vendor/lib/modules/1.1/modules.load"
       ui_print "Recovery 5.10 modules removed (~90MB freed)"
     fi
-    if [ -f "$AKHOME/init.recovery.clyra-flip.rc" ]; then
+    if [ ! -f "$RAMDISK/init.recovery.clyra-flip.rc" ] && [ -f "$AKHOME/init.recovery.clyra-flip.rc" ]; then
       cp -f "$AKHOME/init.recovery.clyra-flip.rc" "$RAMDISK/init.recovery.clyra-flip.rc"
       ui_print "init.recovery.clyra-flip.rc added to recovery ramdisk"
     fi
-
-    # Device naming: dizi -> parrot platform (supports RUAN and DIZI)
-    for pf in "$RAMDISK/default.prop" "$RAMDISK/prop.default"; do
-      if [ -f "$pf" ]; then
-        sed -i 's/^\(ro\.product\.[a-z_]*\.device=\)dizi$/\1parrot/' "$pf" 2>/dev/null || true
-        sed -i 's/fox_dizi/fox_parrot/g; s|fox_parrot/dizi:|fox_parrot/parrot:|g' "$pf" 2>/dev/null || true
-      fi
-    done
-    ui_print "Recovery device naming set to parrot (RUAN + DIZI)"
-
-    # Screen: 1080x1920 (Garnet phone) -> 2560x1600 (tablet landscape)
-    if [ -f "$RAMDISK/twres/ui.xml" ]; then
+    if grep -qE 'dizi' "$RAMDISK/default.prop" "$RAMDISK/prop.default" 2>/dev/null; then
+      for pf in "$RAMDISK/default.prop" "$RAMDISK/prop.default"; do
+        if [ -f "$pf" ]; then
+          sed -i 's/^\(ro\.product\.[a-z_]*\.device=\)dizi$/\1parrot/' "$pf" 2>/dev/null || true
+          sed -i 's/fox_dizi/fox_parrot/g; s|fox_parrot/dizi:|fox_parrot/parrot:|g' "$pf" 2>/dev/null || true
+        fi
+      done
+      ui_print "Recovery device naming set to parrot (RUAN + DIZI)"
+    fi
+    if [ -f "$RAMDISK/twres/ui.xml" ] && ! grep -q 'width="2560"' "$RAMDISK/twres/ui.xml"; then
       sed -i 's|<resolution width="1080" height="1920" />|<resolution width="2560" height="1600" />|' "$RAMDISK/twres/ui.xml" 2>/dev/null || true
       ui_print "Recovery screen set to 2560x1600 (tablet)"
     fi
-
-    # SD card entry in recovery UI
     if [ -f "$RAMDISK/system/etc/twrp.flags" ] && ! grep -q "external_sd" "$RAMDISK/system/etc/twrp.flags" 2>/dev/null; then
       sed -i '/# Removable storage/a /external_sd\tvfat\t/dev/block/mmcblk1p1\t\tflags=fsflags=utf8;display="SD Card";storage;wipeingui;removable' "$RAMDISK/system/etc/twrp.flags" 2>/dev/null || true
       ui_print "SD card entry added to recovery"
     fi
 
-    # Repack and flash the recovery with its ORIGINAL kernel (the 6.6 Image
-    # does not fit in the recovery partition). If the repacked image is too
-    # large, flash_boot aborts - inside this subshell - and recovery stays
-    # untouched.
     repack_ramdisk
     flash_boot
-    ui_print "Recovery ramdisk updated."
+    ui_print "Recovery updated."
   ) || ui_print "WARNING: recovery patch skipped (image would not fit or repack failed)."
   ui_print "         boot/vendor_boot kernel install is unaffected."
 fi

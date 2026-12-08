@@ -324,6 +324,8 @@ The recovery partition is patched in place at flash time — no large binary is 
    - SD card entry added to `twrp.flags`
 4. Repacks and flashes the recovery back
 
+The installer checks first what actually needs fixing and only patches that: if the recovery already runs a Clyra-Flip kernel and its ramdisk is already fixed (`modules.load` clean, `init.recovery.clyra-flip.rc` present, tablet resolution, parrot naming), it prints "Recovery already fixed - nothing to do" and skips the step entirely.
+
 The whole step runs in a subshell: if the repacked image would not fit or anything fails, it prints a warning and **the kernel install still completes** (boot/vendor_boot are unaffected), leaving recovery untouched.
 
 Because the patch is applied to whatever recovery is on the device, it works for both RUAN and DIZI and stays current with the installed OrangeFox.
