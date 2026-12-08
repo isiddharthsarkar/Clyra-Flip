@@ -264,94 +264,16 @@ Config and build changes were cross-checked against noble6's `ruan_defconfig` an
 
 ---
 
-## OrangeFox Recovery Compatibility
+## Recovery
 
-Clyra-Flip kernel is tested with **OrangeFox R11.3** (ported from Garnet, supports both RUAN and DIZI). The recovery image uses 5.10 kernel modules which are incompatible with the 6.6 kernel — this is expected and handled via `module.ignore_loads=1` on the cmdline.
+Recovery is maintained separately in
+[isiddharthsarkar/Orangefox-Ruan-Dizi](https://github.com/isiddharthsarkar/Orangefox-Ruan-Dizi)
+(OrangeFox for both tablets). Clyra-Flip kernel does not modify the recovery
+partition: the installer only writes the kernel to `boot` and patches
+`vendor_boot` (DTB + cmdline), so whatever recovery you run stays untouched.
 
-### Kernel config changes for OrangeFox
-
-| Config | Value | Purpose |
-| :--- | :--- | :--- |
-| `CONFIG_DM_CRYPT` | `y` | Device-mapper encryption for /data decryption |
-| `CONFIG_FS_ENCRYPTION` | `y` | Filesystem-level encryption |
-| `CONFIG_CRYPTO_AES` | `y` | AES cipher for crypto |
-| `CONFIG_CRYPTO_SHA256` | `y` | SHA256 hash |
-| `CONFIG_CRYPTO_HMAC` | `y` | HMAC authentication |
-| `CONFIG_DRM_MSM` | `y` | MSM DRM display driver |
-| `CONFIG_DRM_MSM_DPU` | `y` | MSM display processing unit |
-| `CONFIG_DRM_PANEL` | `y` | DRM panel framework |
-| `CONFIG_DRM_MIPI_DSI` | `y` | MIPI DSI interface |
-
-All options are built-in (`=y`) so recovery can use them without module loading.
-
-### Known recovery limitations
-
-- **Touchscreen**: Built-in `nt36xxx` driver covers the main panel. The recovery ramdisk's 5.10 touch modules (`focaltech_fts.ko`, `goodix_core.ko`) are removed at flash time since they cannot load on the 6.6 kernel.
-- **Data decryption**: Now supported with `CONFIG_DM_CRYPT=y` and `CONFIG_FS_ENCRYPTION=y`.
-- **Display**: Now supported with `CONFIG_DRM_MSM=y`, `CONFIG_DRM_MSM_DPU=y`, `CONFIG_DRM_PANEL=y`, `CONFIG_DRM_MIPI_DSI=y`.
-- **Grey screen at Mi logo**: Cosmetic only (~10 seconds), addressed via early framebuffer init.
-
-### GitHub Actions: Release Pipeline
-
-The GitHub Actions workflow (`build-kernel.yml`) builds and releases RUAN and DIZI kernel zips independently:
-
-- `release-ruan` and `release-dizi` run as separate jobs — a DIZI failure does not block the RUAN release
-- Each release auto-increments its version tag (`v1.0.1 → v1.0.2 → …`) and appends previous changelogs under `## Previous Builds`
-
-### Bootlogo Fix (Mi Logo Grey Screen)
-
-The anykernel.sh applies the following early framebuffer initialization parameters to prevent the ~10 second grey screen at Mi logo during boot:
-
-- `drm.debug=0x1f` — DRM debug logging
-- `msm_drm.fbdev_con=1` — FBDEV console on MSM DRM
-- `drm_kms_helper.fbdev_emulation=1` — FBDEV emulation
-- `video=msm_drm:fbcon` — Framebuffer console on MSM DRM
-- `earlycon` — Early console output
-
-These are applied to both `boot` and `vendor_boot` partitions via cmdline patching.
-
-### Recovery Kernel + Ramdisk Patch (Best Effort)
-
-The recovery partition is patched in place at flash time — no large binary is stored in the repo. Because the kernel is built with **ThinLTO**, the 6.6 `Image` is small enough to fit in the recovery partition alongside the OrangeFox ramdisk. When flashing the Clyra-Flip zip, `anykernel.sh`:
-
-1. Extracts the recovery already on the device (`split_boot` + `unpack_ramdisk`)
-2. **Swaps the kernel** for the 6.6 Clyra-Flip `Image` — recovery boots with Clyra-Flip 6.6.192, not caramel 5.10
-3. **Patches the ramdisk**:
-   - 5.10 vendor modules removed (~90MB freed) - they cannot load on 6.6
-   - `init.recovery.clyra-flip.rc` added (`module.ignore_loads=1`, version props)
-   - Device naming `dizi` → `parrot` (platform name shared by both)
-   - Screen resolution `1080x1920` → `2560x1600` (tablet landscape)
-   - SD card entry added to `twrp.flags`
-4. Repacks and flashes the recovery back
-
-The installer checks first what actually needs fixing and only patches that: if the recovery already runs a Clyra-Flip kernel and its ramdisk is already fixed (`modules.load` clean, `init.recovery.clyra-flip.rc` present, tablet resolution, parrot naming), it prints "Recovery already fixed - nothing to do" and skips the step entirely.
-
-The whole step runs in a subshell: if the repacked image would not fit or anything fails, it prints a warning and **the kernel install still completes** (boot/vendor_boot are unaffected), leaving recovery untouched.
-
-Because the patch is applied to whatever recovery is on the device, it works for both RUAN and DIZI and stays current with the installed OrangeFox.
-
-> **Device detection note**: OrangeFox (built for DIZI) reports `dizi` even on RUAN hardware. The installer therefore trusts the **zip contents** over the recovery's report: it uses `Image.<detected-device>` when present, otherwise the single device kernel the zip contains (with a warning).
-
-If the automatic patch fails, the fallback is:
-```
-fastboot flash recovery OrangeFox-R11.3-recovery.img
-# Then flash Clyra-Flip kernel to recovery partition:
-fastboot flash recovery Image.ruan.android17   # or Image.dizi.android17
-```
-
-### Dual-Device Recovery Support (RUAN + DIZI)
-
-The recovery patch supports **both** RUAN (Redmi Pad Pro 5G / POCO Pad 5G) and DIZI
-(Redmi Pad Pro WiFi / POCO Pad WiFi) on the shared SM7435 "parrot" platform:
-
-| Patch | Before | After |
-| :--- | :--- | :--- |
-| Product device | `dizi` | `parrot` (platform name, both devices) |
-| Product name | `fox_dizi` | `fox_parrot` |
-| Fingerprint device | `dizi` | `parrot` |
-| Runtime detection | None | `init.recovery.clyra-flip.rc` handles both devices |
-| Kernel version props | None | `ro.clyra.flip.version=6.6.192-Clyra-Flip` |
-| Screen | 1080x1920 phone | 2560x1600 tablet landscape |
+> The recovery reports the device as `ruan_dizi`; the installer accepts that
+> name (`device.name3=ruan_dizi`) plus `ruan`, `dizi` and `parrot`.
 
 ---
 
