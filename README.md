@@ -20,6 +20,7 @@ Clyra-Flip provides a 6.6 LTS kernel for the Redmi Pad Pro and POCO Pad tablets 
 ## Key Highlights
 
 - **Linux 6.6.192 LTS**: Modern long-term stable base, purpose-built for ruan/dizi
+- **ThinLTO**: `CONFIG_LTO_CLANG_THIN=y` keeps the Image small enough for the 100MB recovery partition
 - **Android 17 Target**: GKI 4.0 compliant, Android 17 only
 - **Root Support**: KernelSU Next and KowSU integration with `/dev/ksun` and `/dev/kowsu`
 - **Root Concealment**: Integrated **susfs** virtual filesystem for banking apps and Play Integrity
@@ -253,7 +254,7 @@ All options are built-in (`=y`) so recovery can use them without module loading.
 
 ### Known recovery limitations
 
-- **Touchscreen**: Built-in `nt36xxx` driver covers the main panel. Recovery ramdisk's 5.10 touch modules (`focaltech_fts.ko`, `goodix_core.ko`) won't load on 6.6 kernel — this is expected.
+- **Touchscreen**: Built-in `nt36xxx` driver covers the main panel. The recovery ramdisk's 5.10 touch modules (`focaltech_fts.ko`, `goodix_core.ko`) are removed at flash time since they cannot load on the 6.6 kernel.
 - **Data decryption**: Now supported with `CONFIG_DM_CRYPT=y` and `CONFIG_FS_ENCRYPTION=y`.
 - **Display**: Now supported with `CONFIG_DRM_MSM=y`, `CONFIG_DRM_MSM_DPU=y`, `CONFIG_DRM_PANEL=y`, `CONFIG_DRM_MIPI_DSI=y`.
 - **Grey screen at Mi logo**: Cosmetic only (~10 seconds), addressed via early framebuffer init.
@@ -294,6 +295,8 @@ The recovery partition is patched in place at flash time — no large binary is 
 The whole step runs in a subshell: if the repacked image would not fit or anything fails, it prints a warning and **the kernel install still completes** (boot/vendor_boot are unaffected), leaving recovery untouched.
 
 Because the patch is applied to whatever recovery is on the device, it works for both RUAN and DIZI and stays current with the installed OrangeFox.
+
+> **Device detection note**: OrangeFox (built for DIZI) reports `dizi` even on RUAN hardware. The installer therefore trusts the **zip contents** over the recovery's report: it uses `Image.<detected-device>` when present, otherwise the single device kernel the zip contains (with a warning).
 
 If the automatic patch fails, the fallback is:
 ```

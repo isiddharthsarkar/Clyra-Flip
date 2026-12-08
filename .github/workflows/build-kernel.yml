@@ -463,8 +463,9 @@ jobs:
           - **Root Management**: KernelSU Next and KowSU
           - **Isolation**: susfs virtual filesystem
           - **SELinux**: Strict Enforcing mode
-          - **Compiler**: AOSP Clang r614150 (Android 17)
+          - **Compiler**: AOSP Clang r614150 (Android 17) with ThinLTO
           - **Boot Fix**: Grey screen at Mi logo resolved
+          - **Recovery**: OrangeFox ramdisk patched in place (5.10 modules removed, 6.6 kernel)
 
           ### Included Deliverables
           - Image.ruan.android17
@@ -593,8 +594,9 @@ jobs:
           - **Root Management**: KernelSU Next and KowSU
           - **Isolation**: susfs virtual filesystem
           - **SELinux**: Strict Enforcing mode
-          - **Compiler**: AOSP Clang r614150 (Android 17)
+          - **Compiler**: AOSP Clang r614150 (Android 17) with ThinLTO
           - **Boot Fix**: Grey screen at Mi logo resolved
+          - **Recovery**: OrangeFox ramdisk patched in place (5.10 modules removed, 6.6 kernel)
 
           ### Included Deliverables
           - Image.dizi.android17
