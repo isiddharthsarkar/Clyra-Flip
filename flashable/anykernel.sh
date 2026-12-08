@@ -149,8 +149,6 @@ PATCH_VBMETA_FLAG=auto;
 # import functions/variables and setup patching - see for reference (DO NOT REMOVE)
 . tools/ak3-core.sh;
 
-# Keep the selected 6.6 kernel: later stages remove Image from AKHOME
-cp -f "$AKHOME/Image" "$AKHOME/clyra_kernel"
 
 # GKI: only the kernel in boot is replaced. The vendor modules, dtb and
 # ramdisks of the ROM stay as they are.
@@ -218,11 +216,12 @@ if [ -e "$byname/vendor_boot$slot" ]; then
 fi
 ## end vendor_boot install
 
-# --- Patch existing recovery partition: 6.6 kernel + ramdisk fixes ----------
-# Instead of flashing a prebuilt recovery.img, patch the recovery already on
-# the device in place: swap in the 6.6 Clyra-Flip kernel and apply ramdisk
-# fixes (disable 5.10 modules, add clyra-flip init). Works for RUAN and DIZI
-# and needs no large binary in the zip.
+# --- Patch existing recovery partition: ramdisk fixes (best effort) ---------
+# The OrangeFox recovery is left with its own kernel: a 6.6 Image is far too
+# large to fit alongside its ramdisk in the recovery partition (the installer
+# would abort with "New image larger than target partition").
+# Instead we only patch the ramdisk (disable 5.10 modules, add clyra-flip init)
+# inside a subshell, so ANY failure here can never abort the kernel install.
 REC_PART=""
 for name in "recovery$slot" "recovery" recovery_a recovery_b; do
   for bn in /dev/block/bootdevice/by-name /dev/block/by-name; do
@@ -238,28 +237,17 @@ if [ -z "$REC_PART" ]; then
   ui_print "Recovery partition not found - skipping recovery patch."
 else
   ui_print " "
-  ui_print "Patching recovery partition: $REC_PART"
+  ui_print "Patching recovery ramdisk (best effort): $REC_PART"
+  (
+    BLOCK=$REC_PART
+    IS_SLOT_DEVICE=0
+    RAMDISK_COMPRESSION=auto
+    PATCH_VBMETA_FLAG=auto
 
-  BLOCK=$REC_PART;
-  IS_SLOT_DEVICE=0;
-  RAMDISK_COMPRESSION=auto;
-  PATCH_VBMETA_FLAG=auto;
+    reset_ak
+    split_boot
+    unpack_ramdisk
 
-  reset_ak;
-  split_boot;
-  unpack_ramdisk;
-
-  # 1) Swap in the 6.6 Clyra-Flip kernel
-  if [ -f "$AKHOME/clyra_kernel" ]; then
-    cp -f "$AKHOME/clyra_kernel" "$AKHOME/Image"
-    ui_print "Kernel staged for recovery: Clyra-Flip 6.6.192"
-  fi
-
-  # 2) Patch the extracted recovery ramdisk ($RAMDISK).
-  # flash_boot -> write_boot -> repack_ramdisk repacks $RAMDISK and
-  # re-applies the original compression (lz4 for header v4), so we only
-  # edit files here.
-  if [ -d "$RAMDISK" ]; then
     if [ -f "$RAMDISK/vendor/lib/modules/1.1/modules.load" ]; then
       {
         echo "# Modules disabled for Clyra-Flip 6.6 kernel"
@@ -293,14 +281,16 @@ else
       sed -i '/# Removable storage/a /external_sd\tvfat\t/dev/block/mmcblk1p1\t\tflags=fsflags=utf8;display="SD Card";storage;wipeingui;removable' "$RAMDISK/system/etc/twrp.flags" 2>/dev/null || true
       ui_print "SD card entry added to recovery"
     fi
-  else
-    ui_print "WARNING: could not extract recovery ramdisk - kernel-only patch."
-  fi
 
-  # Pack the patched $RAMDISK and re-apply the original compression
-  repack_ramdisk;
-  flash_boot;
-  ui_print "Recovery partition updated: Clyra-Flip 6.6.192 + patched ramdisk."
+    # Repack and flash the recovery with its ORIGINAL kernel (the 6.6 Image
+    # does not fit in the recovery partition). If the repacked image is too
+    # large, flash_boot aborts - inside this subshell - and recovery stays
+    # untouched.
+    repack_ramdisk
+    flash_boot
+    ui_print "Recovery ramdisk updated."
+  ) || ui_print "WARNING: recovery patch skipped (image would not fit or repack failed)."
+  ui_print "         boot/vendor_boot kernel install is unaffected."
 fi
 ## end recovery patch
 
@@ -312,7 +302,7 @@ ui_print "--------------------------------------------------------"
 ui_print "  Boot logo fix: Early framebuffer init enabled"
 ui_print "    (drm.debug, msm_drm.fbdev_con, drm_kms_helper.fbdev_emulation,"
 ui_print "     video=msm_drm:fbcon, earlycon)"
-ui_print "  Recovery kernel: Clyra-Flip 6.6.192 (not caramel 5.10)"
+ui_print "  Recovery: 5.10 modules disabled (kernel left unchanged)"
 ui_print "  SELinux: Strict Enforcing"
 ui_print "========================================================"
 
