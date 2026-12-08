@@ -1,6 +1,9 @@
 # Clyra-Flip 6.6.192 Recovery Init
 # Supports both RUAN (5G) and DIZI (WiFi) on SM7435 "parrot" platform
 #
+# Imported from init.rc by the Clyra-Flip kernel installer:
+#   import /init.recovery.clyra-flip.rc
+#
 
 on early-init
     # Skip 5.10 vendor module loading - incompatible with 6.6 kernel.
@@ -8,61 +11,38 @@ on early-init
     setprop module.ignore_loads 1
 
 on init
-    # Set kernel version property for recovery UI
+    # Kernel/recovery identification shown in the UI and logs
     setprop ro.clyra.flip.version 6.6.192-Clyra-Flip
     setprop ro.clyra.flip.kernel 6.6
+    setprop ro.clyra.flip.device ruan/dizi
 
 on fs
-    # Ensure recovery can access 6.6 kernel modules path if needed
+    # Keep an empty modules.load so nothing from the 5.10 vendor set loads
     mkdir /vendor/lib/modules/1.1 0755 root root
-    # Create empty modules.load to prevent 5.10 module loading
     write /vendor/lib/modules/1.1/modules.load "# Clyra-Flip 6.6 - no 5.10 modules"
 
 on boot
-    # --- Touch ---
-    # Permissions for input event devices (touchscreen is built-in nt36xxx)
-    chmod 0660 /dev/input/event0
-    chmod 0660 /dev/input/event1
-    chmod 0660 /dev/input/event2
-    chmod 0660 /dev/input/event3
-    chown system input /dev/input/event0
-    chown system input /dev/input/event1
-    chown system input /dev/input/event2
-    chown system input /dev/input/event3
+    # --- Touch (built-in nt36xxx) ---
+    chmod 0660 /dev/input/event0 /dev/input/event1 /dev/input/event2 /dev/input/event3
+    chown system input /dev/input/event0 /dev/input/event1 /dev/input/event2 /dev/input/event3
 
     # --- Pen (Redmi / POCO active stylus) ---
     chmod 0666 /dev/mipp_pen0
     chown system system /dev/mipp_pen0
 
     # --- Vibrations ---
-    # leds-qpnp-vibrator-ldo exposes /sys/class/leds/vibrator
-    chmod 0664 /sys/class/leds/vibrator/trigger
-    chmod 0664 /sys/class/leds/vibrator/duration
-    chmod 0664 /sys/class/leds/vibrator/activate
-    chown system system /sys/class/leds/vibrator/trigger
-    chown system system /sys/class/leds/vibrator/duration
-    chown system system /sys/class/leds/vibrator/activate
+    chmod 0664 /sys/class/leds/vibrator/trigger /sys/class/leds/vibrator/duration /sys/class/leds/vibrator/activate
+    chown system system /sys/class/leds/vibrator/trigger /sys/class/leds/vibrator/duration /sys/class/leds/vibrator/activate
     chmod 0664 /sys/class/timed_output/vibrator/enable
     chown system system /sys/class/timed_output/vibrator/enable
 
-    # --- USB-OTG ---
-    # Allow role switching for OTG storage
-    chmod 0664 /sys/class/usb_role/*/role 2>/dev/null
-    chown system system /sys/class/usb_role/*/role 2>/dev/null
-    # Extcon state for OTG detection
-    chmod 0664 /sys/class/extcon/*/state 2>/dev/null
-    chown system system /sys/class/extcon/*/state 2>/dev/null
+# --- Post-reboot recheck -----------------------------------------------------
+# After the installer patches recovery it reboots here. The recheck script
+# (written by the installer) verifies the fixes and writes a report to
+# /metadata/clyra/recheck.log.
+on property:twrp.modules.loaded=true
+    start clyra-recheck
 
-    # --- ADB ---
-    # adbd is started by init.recovery.usb.rc on sys.usb.config=adb
-    mkdir /dev/usb-ffs 0775 shell system
-    mkdir /dev/usb-ffs/adb 0770 shell system
-
-on property:sys.usb.config=adb
-    start adbd
-
-on property:sys.usb.config=mtp,adb
-    start adbd
-
-on property:sys.usb.config=none
-    stop adbd
+service clyra-recheck /system/bin/sh /metadata/clyra/recheck.sh
+    oneshot
+    seclabel u:r:recovery:s0
