@@ -66,56 +66,45 @@ esac
 ui_print "Target Android release: $ANDROID_VER"
 ui_print " "
 
-# --- Select the correct kernel Image for device + Android ------------------
-KERNEL_IMG="Image.${DEVICE}.${ANDROID_VER}"
-if [ -f "$KERNEL_IMG" ]; then
-  # Verify this is a Clyra-Flip 6.6.192 kernel, not caramel 5.10
-  KERNEL_CHECK=$(strings "$KERNEL_IMG" 2>/dev/null | grep -m1 "Clyra-Flip" || true)
-  if [ -z "$KERNEL_CHECK" ]; then
-    ui_print " "
-    ui_print "--------------------------------------------------------"
-    ui_print "WARNING: $KERNEL_IMG does not appear to be a Clyra-Flip kernel!"
-    ui_print "Expected: Clyra-Flip Kernel 6.6.192-Clyra-Flip"
-    ui_print "This zip may contain a caramel 5.10 kernel instead."
-    ui_print "Aborting to prevent booting the wrong kernel."
-    ui_print "--------------------------------------------------------"
-    abort "Aborting installation..."
-  fi
-  cp "$KERNEL_IMG" "Image"
-  ui_print "Using kernel: $KERNEL_IMG (Clyra-Flip 6.6.192 verified)"
-elif [ -f "Image.${DEVICE}.android17" ]; then
-  KERNEL_CHECK=$(strings "Image.${DEVICE}.android17" 2>/dev/null | grep -m1 "Clyra-Flip" || true)
-  if [ -z "$KERNEL_CHECK" ]; then
-    ui_print " "
-    ui_print "--------------------------------------------------------"
-    ui_print "WARNING: Fallback kernel does not appear to be Clyra-Flip!"
-    ui_print "Aborting to prevent booting the wrong kernel."
-    ui_print "--------------------------------------------------------"
-    abort "Aborting installation..."
-  fi
-  cp "Image.${DEVICE}.android17" "Image"
-  ui_print "Using fallback kernel: Image.${DEVICE}.android17 (Clyra-Flip 6.6.192 verified)"
-elif [ -f "Image" ]; then
-  KERNEL_CHECK=$(strings "Image" 2>/dev/null | grep -m1 "Clyra-Flip" || true)
-  if [ -z "$KERNEL_CHECK" ]; then
-    ui_print " "
-    ui_print "--------------------------------------------------------"
-    ui_print "WARNING: Bundled Image does not appear to be Clyra-Flip!"
-    ui_print "Aborting to prevent booting the wrong kernel."
-    ui_print "--------------------------------------------------------"
-    abort "Aborting installation..."
-  fi
-  # Per-device zips name their kernel Image.<device>.android17. If it is
-  # missing for the detected device, this zip was built for the OTHER
-  # tablet - do not silently flash the bundled Image.
-  ui_print " "
-  ui_print "--------------------------------------------------------"
-  ui_print "ERROR: This zip has no kernel for '$DEVICE'!"
-  ui_print "It was probably built for the other tablet."
-  ui_print "Flash the Clyra-Flip zip matching your device."
-  ui_print "--------------------------------------------------------"
-  abort "Aborting installation..."
+# --- Select the kernel Image ----------------------------------------------
+# Recovery device detection is unreliable on these tablets: an OrangeFox
+# recovery built for dizi reports "dizi" even on ruan hardware. So the zip
+# contents are authoritative: prefer the kernel for the detected device,
+# otherwise use the single device kernel the zip contains (with a warning).
+KERNEL_IMG=""
+if [ -f "Image.${DEVICE}.${ANDROID_VER}" ]; then
+  KERNEL_IMG="Image.${DEVICE}.${ANDROID_VER}"
 else
+  for cand in Image.*.${ANDROID_VER}; do
+    [ -f "$cand" ] || continue
+    if [ -z "$KERNEL_IMG" ]; then
+      KERNEL_IMG="$cand"
+    else
+      KERNEL_IMG="MULTIPLE"
+      break
+    fi
+  done
+  case "$KERNEL_IMG" in
+    MULTIPLE)
+      ui_print " "
+      ui_print "ERROR: multiple device kernels in zip but none for '$DEVICE'."
+      ui_print "Available: $(ls Image.* 2>/dev/null | tr '\n' ' ')"
+      abort "Aborting installation..."
+      ;;
+    "")
+      if [ -f "Image" ]; then
+        KERNEL_IMG="Image"
+      fi
+      ;;
+    *)
+      ui_print " "
+      ui_print "WARNING: recovery reports '$DEVICE' but the zip contains $KERNEL_IMG"
+      ui_print "         Using $KERNEL_IMG (recovery device detection is unreliable)."
+      ;;
+  esac
+fi
+
+if [ -z "$KERNEL_IMG" ] || [ ! -f "$KERNEL_IMG" ]; then
   available=$(ls Image.* 2>/dev/null | tr '\n' ' ')
   ui_print " "
   ui_print "--------------------------------------------------------"
@@ -126,7 +115,22 @@ else
   abort "Aborting installation..."
 fi
 
+# Verify this is a Clyra-Flip 6.6.192 kernel, not caramel 5.10
+KERNEL_CHECK=$(strings "$KERNEL_IMG" 2>/dev/null | grep -m1 "Clyra-Flip" || true)
+if [ -z "$KERNEL_CHECK" ]; then
+  ui_print " "
+  ui_print "--------------------------------------------------------"
+  ui_print "WARNING: $KERNEL_IMG does not appear to be a Clyra-Flip kernel!"
+  ui_print "Expected: Clyra-Flip Kernel 6.6.192-Clyra-Flip"
+  ui_print "This zip may contain a caramel 5.10 kernel instead."
+  ui_print "Aborting to prevent booting the wrong kernel."
+  ui_print "--------------------------------------------------------"
+  abort "Aborting installation..."
+fi
+cp "$KERNEL_IMG" "Image"
+ui_print "Using kernel: $KERNEL_IMG (Clyra-Flip 6.6.192 verified)"
 ui_print " "
+
 
 # --- Determine active boot slot ------------------------------------------
 # ruan/dizi boot with header v4: the bootloader passes androidboot.slot_suffix
