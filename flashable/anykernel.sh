@@ -149,6 +149,9 @@ PATCH_VBMETA_FLAG=auto;
 # import functions/variables and setup patching - see for reference (DO NOT REMOVE)
 . tools/ak3-core.sh;
 
+# Keep the selected 6.6 kernel: later stages remove Image from AKHOME
+cp -f "$AKHOME/Image" "$AKHOME/clyra_kernel"
+
 
 # GKI: only the kernel in boot is replaced. The vendor modules, dtb and
 # ramdisks of the ROM stay as they are.
@@ -216,12 +219,11 @@ if [ -e "$byname/vendor_boot$slot" ]; then
 fi
 ## end vendor_boot install
 
-# --- Patch existing recovery partition: ramdisk fixes (best effort) ---------
-# The OrangeFox recovery is left with its own kernel: a 6.6 Image is far too
-# large to fit alongside its ramdisk in the recovery partition (the installer
-# would abort with "New image larger than target partition").
-# Instead we only patch the ramdisk (disable 5.10 modules, add clyra-flip init)
-# inside a subshell, so ANY failure here can never abort the kernel install.
+# --- Patch existing recovery partition: 6.6 kernel + ramdisk (best effort) ---
+# Swaps the recovery's kernel for the 6.6 Clyra-Flip Image and patches its
+# ramdisk (disable 5.10 modules, add clyra-flip init). Runs inside a
+# subshell, so ANY failure here - including "image larger than target
+# partition" - can never abort the kernel install.
 REC_PART=""
 for name in "recovery$slot" "recovery" recovery_a recovery_b; do
   for bn in /dev/block/bootdevice/by-name /dev/block/by-name; do
@@ -237,7 +239,7 @@ if [ -z "$REC_PART" ]; then
   ui_print "Recovery partition not found - skipping recovery patch."
 else
   ui_print " "
-  ui_print "Patching recovery ramdisk (best effort): $REC_PART"
+  ui_print "Patching recovery (kernel + ramdisk, best effort): $REC_PART"
   (
     BLOCK=$REC_PART
     IS_SLOT_DEVICE=0
@@ -247,6 +249,15 @@ else
     reset_ak
     split_boot
     unpack_ramdisk
+
+    # Swap in the 6.6 Clyra-Flip kernel. With ThinLTO the Image is small
+    # enough to fit in the recovery partition alongside the ramdisk.
+    # If it still does not fit, flash_boot aborts inside this subshell
+    # and recovery stays untouched.
+    if [ -f "$AKHOME/clyra_kernel" ]; then
+      cp -f "$AKHOME/clyra_kernel" "$AKHOME/Image"
+      ui_print "Kernel staged for recovery: Clyra-Flip 6.6.192"
+    fi
 
     if [ -f "$RAMDISK/vendor/lib/modules/1.1/modules.load" ]; then
       {
@@ -302,7 +313,7 @@ ui_print "--------------------------------------------------------"
 ui_print "  Boot logo fix: Early framebuffer init enabled"
 ui_print "    (drm.debug, msm_drm.fbdev_con, drm_kms_helper.fbdev_emulation,"
 ui_print "     video=msm_drm:fbcon, earlycon)"
-ui_print "  Recovery: 5.10 modules disabled (kernel left unchanged)"
+ui_print "  Recovery: Clyra-Flip 6.6.192 + 5.10 modules disabled"
 ui_print "  SELinux: Strict Enforcing"
 ui_print "========================================================"
 

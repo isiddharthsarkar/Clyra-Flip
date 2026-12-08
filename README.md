@@ -277,20 +277,21 @@ The anykernel.sh applies the following early framebuffer initialization paramete
 
 These are applied to both `boot` and `vendor_boot` partitions via cmdline patching.
 
-### Recovery Ramdisk Patch (Best Effort)
+### Recovery Kernel + Ramdisk Patch (Best Effort)
 
-The recovery partition's **ramdisk** is patched in place at flash time — no large binary is stored in the repo, and the recovery's own kernel is left untouched (a 6.6 `Image` is too large to fit alongside the OrangeFox ramdisk in the 100MB recovery partition). When flashing the Clyra-Flip zip, `anykernel.sh`:
+The recovery partition is patched in place at flash time — no large binary is stored in the repo. Because the kernel is built with **ThinLTO**, the 6.6 `Image` is small enough to fit in the recovery partition alongside the OrangeFox ramdisk. When flashing the Clyra-Flip zip, `anykernel.sh`:
 
 1. Extracts the recovery already on the device (`split_boot` + `unpack_ramdisk`)
-2. **Patches the ramdisk**:
+2. **Swaps the kernel** for the 6.6 Clyra-Flip `Image` — recovery boots with Clyra-Flip 6.6.192, not caramel 5.10
+3. **Patches the ramdisk**:
    - `vendor/lib/modules/1.1/modules.load` emptied (5.10 modules won't load on 6.6)
    - `init.recovery.clyra-flip.rc` added (`module.ignore_loads=1`, version props)
    - Device naming `dizi` → `parrot` (platform name shared by both)
    - Screen resolution `1080x1920` → `2560x1600` (tablet landscape)
    - SD card entry added to `twrp.flags`
-3. Repacks and flashes the recovery back
+4. Repacks and flashes the recovery back
 
-The whole step runs in a subshell: if the repacked image would not fit or anything fails, it prints a warning and **the kernel install still completes** (boot/vendor_boot are unaffected). If it fails, the recovery simply stays as it was.
+The whole step runs in a subshell: if the repacked image would not fit or anything fails, it prints a warning and **the kernel install still completes** (boot/vendor_boot are unaffected), leaving recovery untouched.
 
 Because the patch is applied to whatever recovery is on the device, it works for both RUAN and DIZI and stays current with the installed OrangeFox.
 
