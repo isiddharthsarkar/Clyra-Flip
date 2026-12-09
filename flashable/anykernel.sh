@@ -58,15 +58,23 @@ done
 [ -z "$ANDROID_VER" ] && ANDROID_VER=$(getprop ro.build.version.sdk 2>/dev/null)
 
 case "$ANDROID_VER" in
-  17|37) ANDROID_VER="android17" ;;
+  17|37) ANDROID_VER_LABEL="Android 17 (tested target)" ;;
+  3[0-6]|1[0-6])
+    # Older userspace: the kernel Image is userspace-version independent and
+    # stock vendor modules are skipped (module.ignore_loads=1), so it can
+    # still work - but only Android 17 has been tested.
+    ANDROID_VER_LABEL="Android $ANDROID_VER (untested - built for Android 17)"
+    ;;
   *)
-    ui_print "Unrecognized Android release ($ANDROID_VER), defaulting to android17"
-    ANDROID_VER="android17"
+    ANDROID_VER_LABEL="unknown (untested - built for Android 17)"
     ;;
 esac
 
-ui_print "Target Android release: $ANDROID_VER"
+# Artifact naming is always android17: there is one unified kernel.
+ui_print "ROM Android version: $ANDROID_VER_LABEL"
+ui_print "Kernel: Clyra-Flip 6.6.192 (same Image for every userspace version)"
 ui_print " "
+ANDROID_VER="android17"
 
 # --- Select the kernel Image ----------------------------------------------
 # Recovery device detection is unreliable on these tablets: an OrangeFox

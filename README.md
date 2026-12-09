@@ -21,7 +21,7 @@ Clyra-Flip provides a 6.6 LTS kernel for the Redmi Pad Pro and POCO Pad tablets 
 
 - **Linux 6.6.192 LTS**: Modern long-term stable base, purpose-built for ruan/dizi
 - **Recovery-fit Image**: the installer removes ~90MB of incompatible 5.10 modules from the recovery ramdisk; `CONFIG_LTO_CLANG_THIN=y` is set for further shrinking when the toolchain supports it
-- **Android 17 Target**: GKI 4.0 compliant, Android 17 only
+- **Android Target**: tested on Android 17 (GKI 4.0); the kernel Image is userspace-version independent, older Android releases may work but are untested
 - **Root Support**: KernelSU Next and KowSU integration with `/dev/ksun` and `/dev/kowsu`
 - **Root Concealment**: Integrated **susfs** virtual filesystem for banking apps and Play Integrity
 - **Strict SELinux Enforcing**: Boots and runs in Enforcing mode only
@@ -110,13 +110,13 @@ cd Clyra-Flip
 # Set your Clang directory
 export CLANG_DIR=/path/to/clang-r416183b
 
-# Build for RUAN (Redmi Pad Pro 5G) - Android 17 only
+# Build for RUAN (Redmi Pad Pro 5G) - android17 artifact naming
 ./build.sh $CLANG_DIR ruan android17
 
-# Build for DIZI (Redmi Pad Pro WiFi) - Android 17 only
+# Build for DIZI (Redmi Pad Pro WiFi) - android17 artifact naming
 ./build.sh $CLANG_DIR dizi android17
 
-# Package both builds into the Universal Flashable Zip (Android 17 only)
+# Package both builds into the Universal Flashable Zip
 ./flashable/package.sh .
 ```
 
@@ -124,7 +124,7 @@ export CLANG_DIR=/path/to/clang-r416183b
 
 ### package.sh Behavior
 
-- **Android 17 only**: Only packages `android17` builds (6.6.192).
+- **android17 artifact naming**: builds are named `android17`; the kernel itself is userspace-version independent (tested on Android 17).
 - **Per-device packaging**: Each device's zip is built from its own build output directory.
 - **DTB naming**: DTBs are saved with Android version suffix (e.g. `dtb_name.android17.dtb`).
 - **Timestamp**: Zip filenames include a UTC timestamp (`YYYYMMDD-HHMM`) for unique versioning.

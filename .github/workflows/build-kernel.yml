@@ -329,7 +329,7 @@ jobs:
 
           ### Key Specifications & Features
           - **Kernel Version**: Linux 6.6.192-Clyra-Flip (Long Term Support)
-          - **Android Target**: Android 17 (GKI 4.0) only
+          - **Android Target**: tested on Android 17 (GKI 4.0); the Image is userspace-version independent
           - **Devices**: RUAN (5G) and DIZI (WiFi) - one unified Image
           - **Root Management**: KernelSU Next and KowSU
           - **Isolation**: susfs virtual filesystem
