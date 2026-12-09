@@ -164,10 +164,27 @@ PATCH_VBMETA_FLAG=auto;
 # import functions/variables and setup patching - see for reference (DO NOT REMOVE)
 . tools/ak3-core.sh;
 
+# Directory for fastboot-flashable copies of the patched images
+SAVE_DIR="/sdcard/Download/Clyra-Flip"
+mkdir -p "$SAVE_DIR" 2>/dev/null || {
+  SAVE_DIR="/data/media/0/Download/Clyra-Flip"
+  mkdir -p "$SAVE_DIR" 2>/dev/null || SAVE_DIR=""
+}
+[ -n "$SAVE_DIR" ] && ui_print "Fastboot images will be saved to: $SAVE_DIR"
+
+save_image() {
+  # save_image <source> <name>
+  [ -n "$SAVE_DIR" ] && [ -f "$1" ] || return 0
+  cp -f "$1" "$SAVE_DIR/$2" 2>/dev/null && ui_print "Saved $2 to $SAVE_DIR"
+}
+
 # GKI: only the kernel in boot is replaced. The vendor modules, dtb and
 # ramdisks of the ROM stay as they are.
 split_boot;
 flash_boot;
+
+# Keep a fastboot-flashable copy of the patched boot image
+save_image "$AKHOME/boot-new.img" "boot.img"
 
 
 # --- Post-install verification: confirm Clyra-Flip 6.6.192, not caramel ---
@@ -228,6 +245,13 @@ if [ -e "$byname/vendor_boot$slot" ]; then
   patch_cmdline "video" "video=msm_drm:fbcon"
   patch_cmdline "earlycon" "earlycon"
   flash_boot;
+
+  # Keep fastboot-flashable copies of the patched vendor_boot and dtbo
+  save_image "$AKHOME/boot-new.img" "vendor_boot.img"
+  if [ -n "$SAVE_DIR" ] && [ -e "$byname/dtbo$slot" ]; then
+    dd if="$byname/dtbo$slot" of="$SAVE_DIR/dtbo.img" 2>/dev/null && \
+      ui_print "Saved dtbo.img to $SAVE_DIR"
+  fi
 fi
 ## end vendor_boot install
 

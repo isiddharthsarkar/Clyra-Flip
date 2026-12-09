@@ -81,6 +81,8 @@ Clyra-Flip uses AnyKernel3 to patch the kernel image directly into your active b
 > **Auto reboot**: After flashing, the device reboots to system (5-second countdown).
 > Set `CLYRA_NO_AUTO_REBOOT=1` before flashing to skip the automatic reboot.
 >
+> **Fastboot images**: After flashing, patched `boot.img`, `vendor_boot.img` and a `dtbo.img` dump are saved to `Download/Clyra-Flip/` on internal storage, so you can re-flash them via fastboot if needed.
+>
 > **Speed-Up cleanup**: The installer clears dalvik/code/package/resource caches, Xiaomi debug dirs and empty media dirs, and trims old call/SMS/MIUI backups to the 3 newest (integrated from the Speed-Up module by Siddharth_Sarkar). Set `CLYRA_TRIM_BACKUPS=0` before flashing to keep all backups.
 >
 > **Boot Logo Fix**: The grey screen at Mi logo during boot (~10 seconds) has been resolved. The kernel now initializes the framebuffer early to prevent the delay.
